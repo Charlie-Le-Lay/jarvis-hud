@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#04080d">
+<title>JARVIS test HUD</title>
+<meta name="claude:search" content="A full-screen test dashboard for a wall-mounted phone, styled as a sci-fi assistant HUD. It shows a large live clock, the date and a greeting inside glowing animated rings, with a status line. Dark screen with cyan light, like a smart-home kiosk or wall terminal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a gadget you show off to housemates
+   IDEA the heads-up display of a film-style butler AI, a glowing reactor core on a dark wall
+   PICTURE concentric rotating rings with ticks, the live clock sitting inside the core
+   COLOUR near-black blue #04080d ground, cyan #4fd8ff light, pale ice #d9f6ff ink, warm white for the core glow
+   TYPE Rajdhani 600/700 for everything, system sans fallback
+   LAYOUT one screen; rings centred, clock inside, greeting above, status strip at the foot; landscape puts info beside the rings */
+:root{color-scheme:dark;--bg:#04080d;--ink:#d9f6ff;--cy:#4fd8ff;--dim:#5f8a9c;--core:#f4fdff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 80% at 50% 45%,#0a1a26 0%,var(--bg) 60%);color:var(--ink);font:600 17px/1.3 Rajdhani,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+.wrap{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.top{text-align:center}
+.hello{font-size:clamp(22px,6vw,34px);font-weight:700;letter-spacing:.01em}
+.sub{color:var(--dim);font-size:16px;margin-top:2px}
+.stage{position:relative;display:grid;place-items:center}
+.rings{width:min(88vw,62vh,520px);aspect-ratio:1;position:relative}
+.rings svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.spin{transform-origin:50% 50%;animation:rot 40s linear infinite}
+.spin.r2{animation-duration:26s;animation-direction:reverse}
+.spin.r3{animation-duration:70s}
+.pulse{animation:pulse 4s ease-in-out infinite;transform-origin:50% 50%}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.readout{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.time{font-size:clamp(46px,15vw,92px);font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--core);text-shadow:0 0 18px rgba(79,216,255,.55)}
+.sec{font-size:.42em;color:var(--cy);vertical-align:.95em;margin-left:4px}
+.date{font-size:clamp(16px,4.4vw,22px);color:var(--cy);margin-top:6px}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:15px;color:var(--dim);border-top:1px solid rgba(79,216,255,.25);padding-top:10px}
+.foot b{color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy);margin-right:6px;vertical-align:1px}
+.fs{position:absolute;right:0;bottom:4px;font:600 15px Rajdhani,system-ui,sans-serif;color:var(--cy);background:transparent;border:1px solid rgba(79,216,255,.4);border-radius:22px;min-height:44px;padding:0 16px}
+.fs:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+@media (orientation:landscape) and (max-height:500px){
+.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:24px}
+.top{grid-column:2;grid-row:1;align-self:center;text-align:left}
+.stage{grid-column:1;grid-row:1}
+.rings{width:min(46vw,80vh)}
+.foot{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="hello" id="hello">Good evening, sir</div>
+    <div class="sub" id="sub">All systems online. Test display only.</div>
+  </div>
+  <div class="stage">
+    <div class="rings">
+      <svg viewBox="0 0 200 200" aria-hidden="true" id="rings"></svg>
+      <div class="readout">
+        <div class="time" id="time">--:--</div>
+        <div class="date" id="date"></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span><span class="dot"></span><b>JARVIS</b> terminal test</span>
+    <span id="up">Uptime 0m</span>
+    <span id="scr"></span>
+  </div>
+</div>
+<script>
+{
+  const svg = document.getElementById('rings');
+  const ticks = (r, n, len, w, op) => Array.from({length: n}, (_, i) => {
+    const a = i / n * Math.PI * 2;
+    const x1 = 100 + r * Math.cos(a), y1 = 100 + r * Math.sin(a);
+    const x2 = 100 + (r - len) * Math.cos(a), y2 = 100 + (r - len) * Math.sin(a);
+    return `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#4fd8ff" stroke-width="${w}" opacity="${op}"/>`;
+  }).join('');
+  const arc = (r, a0, a1, w, op) => {
+    const p = a => [100 + r * Math.cos(a * Math.PI / 180), 100 + r * Math.sin(a * Math.PI / 180)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="#4fd8ff" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+  };
+  svg.innerHTML = `
+    <defs><radialGradient id="g"><stop offset="0" stop-color="#4fd8ff" stop-opacity=".22"/><stop offset="1" stop-color="#4fd8ff" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="100" cy="100" r="66" fill="url(#g)" class="pulse"/>
+    <g class="spin r3">${ticks(98, 120, 3, .4, .45)}${ticks(98, 12, 7, .9, .9)}</g>
+    <g class="spin">${arc(90, -80, 40, 1.6, .9)}${arc(90, 60, 150, 1.6, .55)}${arc(90, 170, 250, 1.6, .9)}</g>
+    <g class="spin r2">${arc(82, 0, 300, .6, .5)}${ticks(82, 60, 2.5, .5, .6)}</g>
+    <circle cx="100" cy="100" r="70" fill="none" stroke="#4fd8ff" stroke-width=".5" opacity=".5"/>
+    <circle cx="100" cy="100" r="68" fill="none" stroke="#4fd8ff" stroke-width="1.2" opacity=".8" class="pulse"/>`;
+
+  const el = id => document.getElementById(id);
+  const t0 = Date.now();
+  const pad = n => String(n).padStart(2, '0');
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const tick = () => {
+    const d = new Date(), h = d.getHours();
+    el('time').innerHTML = `${pad(h)}:${pad(d.getMinutes())}<span class="sec">${pad(d.getSeconds())}</span>`;
+    el('date').textContent = `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+    el('hello').textContent = h < 5 ? 'Burning the midnight oil, sir' : h < 12 ? 'Good morning, sir' : h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
+    const m = Math.floor((Date.now() - t0) / 60000);
+    el('up').textContent = `Uptime ${m >= 60 ? Math.floor(m / 60) + 'h ' : ''}${m % 60}m`;
+    el('scr').textContent = `Screen ${window.innerWidth}×${window.innerHeight}`;
+  };
+  tick();
+  setInterval(tick, 1000);
+
+}
+</script>
+</body>
+</html>
