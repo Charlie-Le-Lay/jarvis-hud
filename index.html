@@ -229,6 +229,7 @@ body.listening .pulse{animation-duration:.8s}
     </div>
   </div>
 </div>
+<script src="lines.js"></script>
 <script>
 {
   const el = id => document.getElementById(id);
@@ -590,7 +591,7 @@ body.listening .pulse{animation-duration:.8s}
       return `<h3>Alarm${alarm.snooze ? ' (snooze)' : ''}</h3><div class="big">${alarm.snooze || alarm.time}</div><div class="small">${alarm.armedNeedsTap ? '<span class="warn">Tap Alarm below to arm</span>' : `In ${Math.floor(mins / 60)}h ${mins % 60}m`}</div>`;
     }},
     {id: 'focus', name: 'Focus timer', about: '25 min timer, tap to start', live: true, tap: startFocus, pin: () => focus.end > Date.now(), html: now => {
-      if (focus.end && focus.end <= now) { focus.end = 0; chime(0.6); setTimeout(() => speak('Focus session complete, sir. Admirable work. Take five, you have earned it.'), 900); }
+      if (focus.end && focus.end <= now) { focus.end = 0; chime(0.6); setTimeout(() => say(focus.mins === 25 ? L('focusDone') : L('timerDone')), 900); }
       if (!focus.end) return '<h3>Focus</h3><div class="big">25:00</div><div class="small">Tap to start</div>';
       const left = Math.max(0, focus.end - now), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
       return `<h3>Focus</h3><div class="big">${pad(m)}:${pad(sec)}</div><div class="prog"><i style="width:${100 - left / (focus.mins * 600)}%"></i></div><div class="small">Tap to stop</div>`;
@@ -736,38 +737,91 @@ body.listening .pulse{animation-duration:.8s}
   };
   const MOD_WORDS = {weather: 'weather', forecast: 'days', rain: 'hours', air: 'air', moon: 'moon', countdown: 'count', christmas: 'count', week: 'week', year: 'year', alarm: 'alarm', focus: 'focus', note: 'note', motivat: 'quote', quote: 'quote', today: 'today'};
   const showModule = id => { if (!slots.includes(id)) slots[0] = id; pinned.add(id); renderAll(); };
+  // pick a line for an intent, avoiding the last 15 used, and fill {placeholders}
+  const recent = load('jarvisRecent') || {};
+  const L = (key, vars = {}) => {
+    const pool = (window.JARVIS_LINES || {})[key] || ['Very good, sir.'];
+    const used = recent[key] || [];
+    const fresh = pool.map((_, i) => i).filter(i => !used.includes(i));
+    const i = (fresh.length ? fresh : pool.map((_, k) => k))[Math.floor(Math.random() * (fresh.length || pool.length))];
+    recent[key] = [i, ...used].slice(0, Math.min(15, pool.length - 1)); store('jarvisRecent', recent);
+    const out = pool[i].replace(/\{(\w+)\}/g, (_, k) => vars[k] != null ? vars[k] : '');
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  };
+  const showTime = t => t; // on-screen time stays as 07:30
+  const h12 = d => `${(d.getHours() + 11) % 12 + 1}${d.getMinutes() ? ':' + pad(d.getMinutes()) : ''} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+  const nextEvent = (now, word) => {
+    const list = EVENTS.map(e => ({name: e.name.replace(' (about)', ''), n: daysTo(now, e)})).filter(e => e.n >= 0);
+    return (word && list.find(e => e.name.toLowerCase().split(' ').some(w => w.length > 2 && word.includes(w)))) || list.sort((a, b) => a.n - b.n)[0];
+  };
   const handle = raw => {
     const t = raw.toLowerCase().replace(/^(hey |ok |okay )?jarvis[, ]*/, '').trim();
     el('sub').innerHTML = '<span class="heard"></span>'; el('sub').firstChild.textContent = '"' + raw + '"';
+    const now = new Date();
     let m;
-    if (/(cancel|turn off|stop|delete|disable) (the |my )?alarm|no alarm/.test(t)) { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); return say('Alarm cancelled, sir. A lie-in it is.'); }
+    // stop talking
+    if (/^(stop|shut up|be quiet|quiet|shush|enough|silence)\b/.test(t) && !/timer|focus|alarm/.test(t)) { speechSynthesis && speechSynthesis.cancel(); return say(L('quiet')); }
+    // alarms
+    if (/(cancel|turn off|stop|delete|disable|remove) (the |my )?alarm|no alarm/.test(t)) { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); return say(L('alarmCancel')); }
+    if (/(when|what time)('?s| is)? (my )?alarm|is my alarm|alarm set\?|do i have an alarm/.test(t)) return say(alarm.on ? L('alarmQuery', {time: h12(new Date(2000, 0, 1, ...alarm.time.split(':').map(Number)))}) : L('alarmNone'));
     if (/alarm|wake me/.test(t)) {
-      const tm = parseTime(t); if (!tm) return say('For what time, sir? Try "set an alarm for 7:30".');
+      const tm = parseTime(t); if (!tm) return say('For what time, sir? Try "alarm 7:30".');
       alarm.time = pad(tm[0]) + ':' + pad(tm[1]); alarm.on = true; alarm.snooze = null; alarm.armedNeedsTap = false; store('jarvisAlarm', alarm); drawAlarm();
-      say(`Alarm set for ${spokenTime(new Date(2000, 0, 1, tm[0], tm[1]))}, sir. I shall be suitably insistent.`, false);
-      el('sub').textContent = `Alarm set for ${alarm.time}, sir. I shall be suitably insistent.`; return;
+      return say(L('alarmSet', {time: h12(new Date(2000, 0, 1, tm[0], tm[1]))}));
     }
-    if ((m = t.match(/(\d+)\s*(minute|min)/)) && /timer|focus|countdown|remind/.test(t)) { focus.mins = Math.min(180, +m[1]); focus.end = Date.now() + focus.mins * 60000; showModule('focus'); return say(`${focus.mins} minute timer started, sir.`); }
-    if (/(stop|cancel|end) (the )?(focus|timer)/.test(t)) { focus.end = 0; renderAll(); return say('Timer stopped, sir.'); }
-    if (/focus|study|work mode/.test(t)) { focus.mins = 25; focus.end = Date.now() + 25 * 60000; showModule('focus'); return say('Focus mode engaged, sir. Twenty five minutes. I shall hold your calls.'); }
-    if ((m = raw.match(/(?:note|remember|write down|remind me to)\s+(?:that\s+)?(.+)/i))) { note = m[1].trim(); store('jarvisNote', note); showModule('note'); return say('Noted, sir. It\'s on the screen.'); }
-    if (/briefing|what'?s (on )?today|my day/.test(t)) { return say(briefing().replace(/^[^.]*\.\s*/, ''), false); }
-    if (/weather|temperature|cold|warm|rain|umbrella|coat/.test(t)) {
-      showModule(/rain|umbrella/.test(t) ? 'hours' : 'weather');
-      if (!wx) return say('The weather service is not answering, sir. Try again shortly.');
-      const c = wx.current, d = wx.daily;
-      return say(`It is ${Math.round(c.temperature_2m)} degrees and ${(WMO[c.weather_code] || 'unclear').toLowerCase()}, with a high of ${Math.round(d.temperature_2m_max[0])}. ` + (wx.rainAt ? `Rain from ${(wx.rainAt.getHours() + 11) % 12 + 1}. Take an umbrella, sir.` : 'No rain expected.'), false);
+    // timers and focus
+    if ((m = t.match(/(\d+)\s*(minute|min)/)) && /timer|focus|countdown|remind|set/.test(t)) { focus.mins = Math.min(180, +m[1]); focus.end = Date.now() + focus.mins * 60000; showModule('focus'); return say(L('timerSet', {mins: focus.mins})); }
+    if (/(stop|cancel|end) (the )?(focus|timer)/.test(t)) { focus.end = 0; renderAll(); return say(L('timerStop')); }
+    if (/focus|study mode|work mode/.test(t)) { focus.mins = 25; focus.end = Date.now() + 25 * 60000; showModule('focus'); return say(L('focusStart')); }
+    // notes
+    if (/(what'?s|read|show)( me)? (my |the )?note/.test(t)) { showModule('note'); return say(note && note !== 'Tap to write a note' ? L('noteRead', {note}) : L('noteNone')); }
+    if ((m = raw.match(/(?:note|remember|write down|remind me to)\s+(?:that\s+)?(.+)/i))) { note = m[1].trim(); store('jarvisNote', note); showModule('note'); return say(L('note')); }
+    if (/(clear|delete|remove) (my |the )?note/.test(t)) { note = 'Tap to write a note'; store('jarvisNote', note); renderAll(); return say('Note cleared, sir.'); }
+    // briefing
+    if (/briefing|what'?s (on )?today|my day/.test(t)) return say(briefing().replace(/^[^.]*\.\s*/, ''), false);
+    // weather family
+    if (/air quality|the air|pollution|\buv\b/.test(t)) {
+      showModule('air'); const a = air && air.current ? air.current.european_aqi : null;
+      if (a == null) return say('No air data yet, sir.');
+      return say(L('air', {aqi: Math.round(a), lvl: a <= 20 ? 'good' : a <= 40 ? 'fair' : a <= 60 ? 'moderate' : a <= 80 ? 'poor' : 'very poor'}));
     }
-    if (/what time|the time/.test(t)) return say(`It is ${spokenTime(new Date())}, sir.`, false);
-    if (/what day|date/.test(t)) { const n = new Date(); return say(`It is ${DAYS[n.getDay()]} the ${ordinal(n.getDate())} of ${MONTHS[n.getMonth()]}, sir.`, false); }
-    if ((m = t.match(/show (?:me )?(?:the )?(\w+)/))) { const k = Object.keys(MOD_WORDS).find(w => m[1].startsWith(w)); if (k) { showModule(MOD_WORDS[k]); return say('On screen, sir.'); } }
-    if (/good ?night|going to (bed|sleep)/.test(t)) return say(alarm.on ? `Goodnight, sir. Your alarm is set for ${spokenTime(new Date(2000, 0, 1, ...alarm.time.split(':').map(Number)))}.` : 'Goodnight, sir. You have no alarm set, which is either brave or a weekend.');
-    if (/good morning/.test(t)) { markAwake(); return say('Good morning, sir. ' + briefing().replace(/^[^.]*\.\s*/, ''), false); }
-    if (/thank/.test(t)) return say(pick(['Always a pleasure, sir.', 'Don\'t mention it. Really, sir, I insist.', 'At your service, as ever.'], Date.now() / 1000 | 0));
-    if (/how are you/.test(t)) return say('Fully operational, sir. Thank you for asking. Most people don\'t.');
-    if (/who are you|your name/.test(t)) return say('Just A Rather Very Intelligent System, sir. At your service.');
-    if (/^(hello|hi|hey|yo)\b|^$/.test(t)) return say(pick(['At your service, sir.', 'Yes, sir?', 'Sir.'], Date.now() / 1000 | 0));
-    return say('I\'m afraid that is beyond me until my brain is installed, sir. Try alarms, timers, weather, notes or "show the moon".');
+    if (/sunset|sunrise|get dark|dark at/.test(t)) { if (!wx) return say('No weather data yet, sir.'); return say(L('sun', {sunset: h12(new Date(wx.daily.sunset[0]))})); }
+    if (/moon/.test(t) && !/show/.test(t)) { const mp = moonPhase(now); showModule('moon'); return say(L('moon', {phase: mp.name.toLowerCase(), full: Math.round(((14.765 - mp.age) % 29.53 + 29.53) % 29.53)})); }
+    if (/weather|temperature|cold|warm|hot out|rain|umbrella|coat|forecast/.test(t)) {
+      showModule(/rain|umbrella/.test(t) ? 'hours' : /forecast/.test(t) ? 'days' : 'weather');
+      if (!wx) return say('The weather service is not answering, sir.');
+      const c = wx.current;
+      const base = L('weather', {temp: Math.round(c.temperature_2m), cond: (WMO[c.weather_code] || 'unclear').toLowerCase(), hi: Math.round(wx.daily.temperature_2m_max[0])});
+      return say(base + ' ' + (wx.rainAt ? L('rainTail', {rain: h12(wx.rainAt)}) : L('dryTail')));
+    }
+    // time and dates
+    if (/what time|the time/.test(t)) return say(L('time', {time: h12(now)}));
+    if (/what day|the date|today'?s date/.test(t)) return say(L('date', {date: `${DAYS[now.getDay()]} the ${ordinal(now.getDate())} of ${MONTHS[now.getMonth()]}`}));
+    if (/how (long|many days)|days (until|till|to)|until christmas|till christmas/.test(t)) { const e = nextEvent(now, t); if (!e) return say('Nothing to count down to, sir.'); showModule('count'); return say(L('countdownQ', {n: e.n, event: e.name})); }
+    // screen
+    if ((m = t.match(/show (?:me )?(?:the |my )?(\w+)/))) { const k = Object.keys(MOD_WORDS).find(w => m[1].startsWith(w)); if (k) { showModule(MOD_WORDS[k]); return say(L('show', {module: byId[MOD_WORDS[k]].name.toLowerCase()})); } }
+    // fun
+    if (/joke|make me laugh|something funny/.test(t)) return say(L('joke'));
+    if (/fact|tell me something|did you know/.test(t)) return say(L('fact'));
+    if (/flip a coin|coin|heads or tails/.test(t)) return say(L('coin', {result: Math.random() < 0.5 ? 'heads' : 'tails'}));
+    if (/roll|dice|\bdie\b/.test(t)) { const sides = (m = t.match(/d(\d+)|(\d+)[- ]sided/)) ? +(m[1] || m[2]) : 6; return say(L('dice', {n: 1 + Math.floor(Math.random() * Math.max(2, sides))})); }
+    if (/^(should i|will i|is it|am i|can i|do i|would)\b/.test(t)) return say(L('eightBall'));
+    if (/motivat|inspire|pep talk|i can'?t do (it|this)/.test(t)) return say(L('motivate'));
+    if (/how do i look|am i (handsome|pretty|cool)|compliment/.test(t)) return say(L('compliment'));
+    if (/bored/.test(t)) return say(L('bored'));
+    if (/tired|sleepy|exhausted/.test(t)) return say(L('tired'));
+    if (/hungry|what should i (eat|cook|have for)|dinner|lunch|breakfast idea/.test(t)) return say(L('hungry'));
+    if (/what can you do|help|commands|what do you do/.test(t)) return say(L('help'));
+    // manners
+    if (/good ?night|going to (bed|sleep)/.test(t)) return say(alarm.on ? L('goodnightAlarm', {time: h12(new Date(2000, 0, 1, ...alarm.time.split(':').map(Number)))}) : L('goodnightNone'));
+    if (/good morning|morning jarvis|i'?m up/.test(t)) { markAwake(); return say(L('goodMorning') + ' ' + (wx ? L('weather', {temp: Math.round(wx.current.temperature_2m), cond: (WMO[wx.current.weather_code] || '').toLowerCase(), hi: Math.round(wx.daily.temperature_2m_max[0])}) : '')); }
+    if (/thank|cheers|nice one|good job|well done/.test(t)) return say(L('thanks'));
+    if (/how are you|you ok|how'?s it going/.test(t)) return say(L('howAreYou'));
+    if (/who are you|your name|what are you/.test(t)) return say(L('whoAreYou'));
+    if (/love you|marry me|you'?re the best/.test(t)) return say(L('love'));
+    if (/useless|stupid|rubbish|hate you|shut it|idiot|dumb/.test(t)) return say(L('insult'));
+    if (/^(hello|hi|hey|yo|sup|alright)\b|^$/.test(t)) return say(L('hello'));
+    return say(L('unknown'));
   };
   const listen = () => {
     unlock();
