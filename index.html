@@ -8,48 +8,54 @@
 <meta name="apple-mobile-web-app-title" content="JARVIS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#04080d">
-<title>JARVIS test HUD</title>
-<meta name="claude:search" content="A full-screen test dashboard for a wall-mounted phone, styled as a sci-fi assistant HUD. It shows a large live clock, the date and a greeting inside glowing animated rings, with a status line. Dark screen with cyan light, like a smart-home kiosk or wall terminal.">
+<title>JARVIS HUD</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday, a gadget you show off to housemates
-   IDEA the heads-up display of a film-style butler AI, a glowing reactor core on a dark wall
-   PICTURE concentric rotating rings with ticks, the live clock sitting inside the core
-   COLOUR near-black blue #04080d ground, cyan #4fd8ff light, pale ice #d9f6ff ink, warm white for the core glow
-   TYPE Rajdhani 600/700 for everything, system sans fallback
-   LAYOUT one screen; rings centred, clock inside, greeting above, status strip at the foot; landscape puts info beside the rings */
-:root{color-scheme:dark;--bg:#04080d;--ink:#d9f6ff;--cy:#4fd8ff;--dim:#5f8a9c;--core:#f4fdff}
+/* JARVIS wall HUD v2: clock, weather, sun, countdowns, night mode.
+   Weather from Open-Meteo (free, no key). No personal data on this page. */
+:root{--bg:#04080d;--ink:#d9f6ff;--cy:#4fd8ff;--dim:#6b93a5;--core:#f4fdff;--warn:#ffb347;--line:rgba(79,216,255,.25)}
+body.night{--ink:#9a7f7f;--cy:#b0503f;--dim:#6a4a44;--core:#d08a7a;--line:rgba(176,80,63,.25)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:radial-gradient(120% 80% at 50% 45%,#0a1a26 0%,var(--bg) 60%);color:var(--ink);font:600 17px/1.3 Rajdhani,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
-.wrap{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+body{background:radial-gradient(120% 80% at 50% 35%,#0a1a26 0%,var(--bg) 60%);color:var(--ink);font:600 17px/1.25 Rajdhani,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;transition:color 2s}
+body.night{background:#000}
+.wrap{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;padding:max(16px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .top{text-align:center}
-.hello{font-size:clamp(22px,6vw,34px);font-weight:700;letter-spacing:.01em}
-.sub{color:var(--dim);font-size:16px;margin-top:2px}
-.stage{position:relative;display:grid;place-items:center}
-.rings{width:min(88vw,62vh,520px);aspect-ratio:1;position:relative}
+.hello{font-size:clamp(22px,6.4vw,32px);font-weight:700}
+.sub{color:var(--dim);font-size:16px;margin-top:2px;min-height:1.25em}
+.stage{display:grid;place-items:center}
+.rings{height:100%;max-height:min(80vw,440px);aspect-ratio:1;position:relative;container-type:size}
 .rings svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rings svg *{stroke:var(--cy)}
+.rings svg .glow stop{stop-color:var(--cy)}
 .spin{transform-origin:50% 50%;animation:rot 40s linear infinite}
 .spin.r2{animation-duration:26s;animation-direction:reverse}
 .spin.r3{animation-duration:70s}
+body.night .spin{animation-duration:200s}
 .pulse{animation:pulse 4s ease-in-out infinite;transform-origin:50% 50%}
 @keyframes rot{to{transform:rotate(360deg)}}
 @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
 .readout{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.time{font-size:clamp(46px,15vw,92px);font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--core);text-shadow:0 0 18px rgba(79,216,255,.55)}
-.sec{font-size:.42em;color:var(--cy);vertical-align:.95em;margin-left:4px}
-.date{font-size:clamp(16px,4.4vw,22px);color:var(--cy);margin-top:6px}
-.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:15px;color:var(--dim);border-top:1px solid rgba(79,216,255,.25);padding-top:10px}
-.foot b{color:var(--ink);font-weight:600}
+.time{font-size:22cqw;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--core);text-shadow:0 0 18px color-mix(in srgb,var(--cy) 55%,transparent)}
+.sec{font-size:.42em;color:var(--cy);vertical-align:.95em;margin-left:3px}
+.date{font-size:max(14px,6.5cqw);color:var(--cy);margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:rgba(79,216,255,.04)}
+.card h3{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--dim)}
+.big{font-size:clamp(24px,7vw,34px);font-weight:700;line-height:1.05;color:var(--core);font-variant-numeric:tabular-nums}
+.small{font-size:14px;color:var(--ink);line-height:1.3}
+.small b{color:var(--core);font-weight:600}
+.warn{color:var(--warn)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:8px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy);margin-right:6px;vertical-align:1px}
-.fs{position:absolute;right:0;bottom:4px;font:600 15px Rajdhani,system-ui,sans-serif;color:var(--cy);background:transparent;border:1px solid rgba(79,216,255,.4);border-radius:22px;min-height:44px;padding:0 16px}
-.fs:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
-@media (orientation:landscape) and (max-height:500px){
-.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:24px}
-.top{grid-column:2;grid-row:1;align-self:center;text-align:left}
-.stage{grid-column:1;grid-row:1}
-.rings{width:min(46vw,80vh)}
+body.night .grid,body.night .sub{opacity:.6}
+@media (orientation:landscape) and (max-height:520px){
+.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:20px}
+.top{grid-column:2;grid-row:1;text-align:left}
+.stage{grid-column:1;grid-row:1/3}
+.rings{max-height:100%}
+.grid{grid-column:2;grid-row:2;align-self:start;grid-template-columns:repeat(2,minmax(0,1fr))}
 .foot{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
@@ -58,8 +64,8 @@ body{background:radial-gradient(120% 80% at 50% 45%,#0a1a26 0%,var(--bg) 60%);co
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="hello" id="hello">Good evening, sir</div>
-    <div class="sub" id="sub">All systems online. Test display only.</div>
+    <div class="hello" id="hello">Good day, sir</div>
+    <div class="sub" id="sub">Systems online.</div>
   </div>
   <div class="stage">
     <div class="rings">
@@ -70,52 +76,168 @@ body{background:radial-gradient(120% 80% at 50% 45%,#0a1a26 0%,var(--bg) 60%);co
       </div>
     </div>
   </div>
+  <div class="grid">
+    <div class="card">
+      <h3 id="wPlace">Weather</h3>
+      <div class="big" id="wTemp">--°</div>
+      <div class="small" id="wDesc">Checking the skies…</div>
+    </div>
+    <div class="card">
+      <h3>Today</h3>
+      <div class="small" id="wDay">High -- · Low --</div>
+      <div class="small" id="wRain"></div>
+      <div class="small" id="wSun"></div>
+    </div>
+    <div class="card">
+      <h3>Countdown</h3>
+      <div id="count"></div>
+    </div>
+  </div>
   <div class="foot">
-    <span><span class="dot"></span><b>JARVIS</b> terminal test</span>
+    <span><span class="dot"></span>JARVIS terminal</span>
+    <span id="wUpd">Weather not loaded</span>
     <span id="up">Uptime 0m</span>
-    <span id="scr"></span>
   </div>
 </div>
 <script>
 {
-  const svg = document.getElementById('rings');
+  const el = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  // Rings
+  const svg = el('rings');
   const ticks = (r, n, len, w, op) => Array.from({length: n}, (_, i) => {
-    const a = i / n * Math.PI * 2;
-    const x1 = 100 + r * Math.cos(a), y1 = 100 + r * Math.sin(a);
-    const x2 = 100 + (r - len) * Math.cos(a), y2 = 100 + (r - len) * Math.sin(a);
-    return `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#4fd8ff" stroke-width="${w}" opacity="${op}"/>`;
+    const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    return `<line x1="${(100 + r * c).toFixed(2)}" y1="${(100 + r * s).toFixed(2)}" x2="${(100 + (r - len) * c).toFixed(2)}" y2="${(100 + (r - len) * s).toFixed(2)}" stroke-width="${w}" opacity="${op}"/>`;
   }).join('');
   const arc = (r, a0, a1, w, op) => {
     const p = a => [100 + r * Math.cos(a * Math.PI / 180), 100 + r * Math.sin(a * Math.PI / 180)];
     const [x0, y0] = p(a0), [x1, y1] = p(a1);
-    return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="#4fd8ff" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+    return `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
   };
   svg.innerHTML = `
-    <defs><radialGradient id="g"><stop offset="0" stop-color="#4fd8ff" stop-opacity=".22"/><stop offset="1" stop-color="#4fd8ff" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="100" cy="100" r="66" fill="url(#g)" class="pulse"/>
+    <defs><radialGradient id="g" class="glow"><stop offset="0" stop-opacity=".22"/><stop offset="1" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="100" cy="100" r="66" fill="url(#g)" style="stroke:none" class="pulse"/>
     <g class="spin r3">${ticks(98, 120, 3, .4, .45)}${ticks(98, 12, 7, .9, .9)}</g>
     <g class="spin">${arc(90, -80, 40, 1.6, .9)}${arc(90, 60, 150, 1.6, .55)}${arc(90, 170, 250, 1.6, .9)}</g>
     <g class="spin r2">${arc(82, 0, 300, .6, .5)}${ticks(82, 60, 2.5, .5, .6)}</g>
-    <circle cx="100" cy="100" r="70" fill="none" stroke="#4fd8ff" stroke-width=".5" opacity=".5"/>
-    <circle cx="100" cy="100" r="68" fill="none" stroke="#4fd8ff" stroke-width="1.2" opacity=".8" class="pulse"/>`;
+    <circle cx="100" cy="100" r="70" fill="none" stroke-width=".5" opacity=".5"/>
+    <circle cx="100" cy="100" r="68" fill="none" stroke-width="1.2" opacity=".8" class="pulse"/>`;
 
-  const el = id => document.getElementById(id);
+  // Countdowns (edit this list to add your own)
+  const EVENTS = [
+    {name: 'Christmas', m: 12, d: 25, yearly: true},
+    {name: 'New Year', m: 1, d: 1, yearly: true},
+    {name: 'Exeter house (about)', y: 2027, m: 9, d: 1}
+  ];
+  const daysTo = (now, ev) => {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let t = new Date(ev.y || now.getFullYear(), ev.m - 1, ev.d);
+    if (ev.yearly && t < today) t = new Date(now.getFullYear() + 1, ev.m - 1, ev.d);
+    return Math.round((t - today) / 86400000);
+  };
+  const drawCount = now => {
+    const list = EVENTS.map(ev => ({name: ev.name, n: daysTo(now, ev)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n).slice(0, 2);
+    el('count').innerHTML = list.map((e, i) => i === 0
+      ? `<div class="big">${e.n === 0 ? 'Today' : e.n + (e.n === 1 ? ' day' : ' days')}</div><div class="small">${e.name}</div>`
+      : `<div class="small">${e.name} in <b>${e.n}</b>d</div>`).join('');
+  };
+
+  // Weather (Open-Meteo, free, no key)
+  const WMO = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+  const FALLBACK = {lat: 50.7236, lon: -3.5339, name: 'Exeter'};
+  let wx = null, place = FALLBACK;
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('jarvisPlace')); } catch (e) { return null; } })();
+  if (saved && saved.lat) place = saved;
+
+  const getWeather = async () => {
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
+        '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
+        '&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
+        '&timezone=auto&forecast_days=2&wind_speed_unit=mph';
+      const r = await fetch(u);
+      if (!r.ok) throw new Error(r.status);
+      wx = await r.json();
+      drawWeather();
+      el('wUpd').textContent = 'Weather ' + hm(new Date());
+    } catch (e) {
+      el('wUpd').textContent = 'Weather offline, retrying';
+    }
+  };
+  const drawWeather = () => {
+    if (!wx) return;
+    const c = wx.current, d = wx.daily, h = wx.hourly;
+    el('wPlace').textContent = place.name;
+    el('wTemp').textContent = Math.round(c.temperature_2m) + '°';
+    el('wDesc').innerHTML = `${WMO[c.weather_code] || 'Unknown'}<br>Feels ${Math.round(c.apparent_temperature)}°, ${Math.round(c.wind_speed_10m)} mph`;
+    el('wDay').innerHTML = `High <b>${Math.round(d.temperature_2m_max[0])}°</b>&nbsp; Low <b>${Math.round(d.temperature_2m_min[0])}°</b>`;
+    // next hour (within 12h) with rain chance >= 50%
+    const now = new Date();
+    let rainAt = null;
+    for (let i = 0; i < h.time.length; i++) {
+      const t = new Date(h.time[i]);
+      if (t >= new Date(now.getTime() - 3600000) && t - now < 12 * 3600000 && h.precipitation_probability[i] >= 50) { rainAt = t; break; }
+    }
+    el('wRain').innerHTML = rainAt ? `<span class="warn">Rain ${rainAt - now < 3600000 ? 'now' : 'from ' + pad(rainAt.getHours()) + ':00'}</span>` : `Rain chance ${d.precipitation_probability_max[0]}%`;
+    const sr = new Date(d.sunrise[0]), ss = new Date(d.sunset[0]);
+    el('wSun').textContent = now < ss ? `Sun ${hm(sr)}–${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`;
+    wx.rainAt = rainAt;
+    el('sub').textContent = line(now.getHours(), now);
+  };
+
+  // Try the phone's location once; fall back to Exeter
+  if (!saved && navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(p => {
+      place = {lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: 'Here'};
+      try { localStorage.setItem('jarvisPlace', JSON.stringify(place)); } catch (e) {}
+      getWeather();
+    }, () => {}, {timeout: 10000});
+  }
+  getWeather();
+  setInterval(getWeather, 15 * 60000);
+
+  // JARVIS lines
+  const line = (h, now) => {
+    if (h >= 23 || h < 6) return 'Night mode. Do get some sleep, sir.';
+    if (wx && wx.rainAt) return `Rain expected around ${pad(wx.rainAt.getHours())}:00. An umbrella is advised.`;
+    if (wx && wx.current.temperature_2m <= 3) return 'Rather cold out. A coat would be wise.';
+    if (h < 9) return 'Systems online. Shall we make today count?';
+    if (h >= 21) return 'Winding down. Tomorrow awaits.';
+    const lines = ['All systems nominal.', 'Standing by, sir.', 'At your service.', 'Everything is under control. Mostly.'];
+    return lines[Math.floor(now.getMinutes() / 15) % lines.length];
+  };
+
+  // Clock loop
   const t0 = Date.now();
-  const pad = n => String(n).padStart(2, '0');
-  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  let lastMin = -1;
   const tick = () => {
-    const d = new Date(), h = d.getHours();
-    el('time').innerHTML = `${pad(h)}:${pad(d.getMinutes())}<span class="sec">${pad(d.getSeconds())}</span>`;
-    el('date').textContent = `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+    const now = new Date(), h = now.getHours();
+    el('time').innerHTML = `${pad(h)}:${pad(now.getMinutes())}<span class="sec">${pad(now.getSeconds())}</span>`;
+    if (now.getMinutes() === lastMin) return;
+    lastMin = now.getMinutes();
+    el('date').textContent = `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
     el('hello').textContent = h < 5 ? 'Burning the midnight oil, sir' : h < 12 ? 'Good morning, sir' : h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
+    document.body.classList.toggle('night', h >= 23 || h < 7);
+    el('sub').textContent = line(h, now);
+    drawCount(now);
+    drawWeather();
     const m = Math.floor((Date.now() - t0) / 60000);
-    el('up').textContent = `Uptime ${m >= 60 ? Math.floor(m / 60) + 'h ' : ''}${m % 60}m`;
-    el('scr').textContent = `Screen ${window.innerWidth}×${window.innerHeight}`;
+    el('up').textContent = `Uptime ${m >= 1440 ? Math.floor(m / 1440) + 'd ' : ''}${m >= 60 ? Math.floor(m / 60) % 24 + 'h ' : ''}${m % 60}m`;
+    // reload at 04:00 to pick up new versions
+    if (h === 4 && now.getMinutes() === 0 && Date.now() - t0 > 3600000) location.reload();
   };
   tick();
   setInterval(tick, 1000);
 
+  // Keep the screen awake where supported
+  const wake = async () => { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {} };
+  wake();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  document.addEventListener('click', wake);
 }
 </script>
 </body>
