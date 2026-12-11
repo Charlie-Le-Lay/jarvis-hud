@@ -73,6 +73,31 @@ body.night .grid,body.night .sub{opacity:.6}
 .ring h2{font-size:clamp(34px,10vw,52px)}
 .ring .row button{min-height:72px;font-size:22px}
 .ring .big{margin:6px 0}
+.grid{grid-auto-rows:136px}
+.card{position:relative;overflow:hidden;transition:opacity .45s,transform .45s}
+.card.out{opacity:0;transform:translateY(8px)}
+.card.pinned{border-color:var(--cy)}
+.card.tap{cursor:pointer}
+.bars{display:flex;align-items:flex-end;gap:3px;height:46px;margin-top:4px}
+.bars i{flex:1;background:color-mix(in srgb,var(--cy) 60%,transparent);border-radius:2px 2px 0 0;min-height:2px}
+.hrs{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.days3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center;font-size:14px;margin-top:2px}
+.days3 b{display:block;color:var(--core);font-size:19px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;font-size:13px;margin-top:6px;color:var(--dim)}
+.week span.today{color:#04080d;background:var(--cy);border-radius:6px}
+.prog{height:6px;border-radius:3px;background:var(--line);margin:6px 0 4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--cy)}
+.moon{position:absolute;top:8px;right:8px;width:30px;height:30px}
+.quote{font-size:15px;line-height:1.3;color:var(--ink);font-style:italic}
+.mods{text-align:left;max-height:52vh;overflow-y:auto;margin:6px -4px}
+.mods label{display:flex;align-items:center;gap:12px;min-height:50px;padding:4px 6px;border-bottom:1px solid var(--line);font-size:17px;line-height:1.15}
+.mods label span{display:flex;flex-direction:column}
+.mods input{width:22px;height:22px;accent-color:var(--cy)}
+.mods small{color:var(--dim);font-size:13px}
+.speed{display:flex;gap:6px;margin-top:10px}
+.speed button{flex:1;min-height:40px;border-radius:20px;border:1px solid var(--line);background:transparent;color:var(--dim);font:600 15px Rajdhani,system-ui,sans-serif}
+.speed button.sel{border-color:var(--cy);color:var(--cy)}
+@media (orientation:landscape) and (max-height:520px){.grid{grid-auto-rows:minmax(0,1fr);align-self:stretch}.card{padding:6px 10px}.card .big{font-size:26px}}
 </style>
 </head>
 <body>
@@ -90,27 +115,20 @@ body.night .grid,body.night .sub{opacity:.6}
       </div>
     </div>
   </div>
-  <div class="grid">
-    <div class="card">
-      <h3 id="wPlace">Weather</h3>
-      <div class="big" id="wTemp">--°</div>
-      <div class="small" id="wDesc">Checking the skies…</div>
-    </div>
-    <div class="card">
-      <h3>Today</h3>
-      <div class="small" id="wDay">High -- · Low --</div>
-      <div class="small" id="wRain"></div>
-      <div class="small" id="wSun"></div>
-    </div>
-    <div class="card">
-      <h3>Countdown</h3>
-      <div id="count"></div>
-    </div>
-  </div>
+  <div class="grid" id="grid"></div>
   <div class="foot">
-    <span><span class="dot"></span>JARVIS</span>
+    <button class="alarmbtn" id="modBtn" type="button"><span class="dot"></span>Modules</button>
     <span id="wUpd">Weather not loaded</span>
     <button class="alarmbtn" id="alarmBtn" type="button">Alarm off</button>
+  </div>
+</div>
+<div class="ov" id="modOv">
+  <div class="panel">
+    <h2>Modules</h2>
+    <p>Pick what rotates under the clock. Tap a card to pin it.</p>
+    <div class="mods" id="modList"></div>
+    <div class="speed" id="speed"></div>
+    <div class="row"><button class="main" id="modClose" type="button">Done</button></div>
   </div>
 </div>
 <div class="ov" id="setOv">
@@ -177,13 +195,6 @@ body.night .grid,body.night .sub{opacity:.6}
     if (ev.yearly && t < today) t = new Date(now.getFullYear() + 1, ev.m - 1, ev.d);
     return Math.round((t - today) / 86400000);
   };
-  const drawCount = now => {
-    const list = EVENTS.map(ev => ({name: ev.name, n: daysTo(now, ev)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n).slice(0, 2);
-    el('count').innerHTML = list.map((e, i) => i === 0
-      ? `<div class="big">${e.n === 0 ? 'Today' : e.n + (e.n === 1 ? ' day' : ' days')}</div><div class="small">${e.name}</div>`
-      : `<div class="small">${e.name} in <b>${e.n}</b>d</div>`).join('');
-  };
-
   // Weather (Open-Meteo, free, no key)
   const WMO = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
   const FALLBACK = {lat: 50.7236, lon: -3.5339, name: 'Exeter'};
@@ -195,13 +206,14 @@ body.night .grid,body.night .sub{opacity:.6}
     try {
       const u = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
         '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
-        '&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
-        '&timezone=auto&forecast_days=2&wind_speed_unit=mph';
+        '&hourly=precipitation_probability,temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,weather_code,uv_index_max' +
+        '&timezone=auto&forecast_days=4&wind_speed_unit=mph';
       const r = await fetch(u);
       if (!r.ok) throw new Error(r.status);
       wx = await r.json();
       drawWeather();
-      el('wUpd').textContent = 'Weather ' + hm(new Date());
+      getAir();
+      el('wUpd').textContent = 'Updated ' + hm(new Date());
     } catch (e) {
       el('wUpd').textContent = 'Weather offline, retrying';
     }
@@ -209,10 +221,6 @@ body.night .grid,body.night .sub{opacity:.6}
   const drawWeather = () => {
     if (!wx) return;
     const c = wx.current, d = wx.daily, h = wx.hourly;
-    el('wPlace').textContent = place.name;
-    el('wTemp').textContent = Math.round(c.temperature_2m) + '°';
-    el('wDesc').innerHTML = `${WMO[c.weather_code] || 'Unknown'}<br>Feels ${Math.round(c.apparent_temperature)}°, ${Math.round(c.wind_speed_10m)} mph`;
-    el('wDay').innerHTML = `High <b>${Math.round(d.temperature_2m_max[0])}°</b>&nbsp; Low <b>${Math.round(d.temperature_2m_min[0])}°</b>`;
     // next hour (within 12h) with rain chance >= 50%
     const now = new Date();
     let rainAt = null;
@@ -220,11 +228,9 @@ body.night .grid,body.night .sub{opacity:.6}
       const t = new Date(h.time[i]);
       if (t >= new Date(now.getTime() - 3600000) && t - now < 12 * 3600000 && h.precipitation_probability[i] >= 50) { rainAt = t; break; }
     }
-    el('wRain').innerHTML = rainAt ? `<span class="warn">Rain ${rainAt - now < 3600000 ? 'now' : 'from ' + pad(rainAt.getHours()) + ':00'}</span>` : `Rain chance ${d.precipitation_probability_max[0]}%`;
-    const sr = new Date(d.sunrise[0]), ss = new Date(d.sunset[0]);
-    el('wSun').textContent = now < ss ? `Sun ${hm(sr)}–${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`;
     wx.rainAt = rainAt;
     el('sub').textContent = line(now.getHours(), now);
+    renderAll();
   };
 
   // Try the phone's location once; fall back to Exeter
@@ -251,6 +257,7 @@ body.night .grid,body.night .sub{opacity:.6}
 
 
   // ---------- Alarm ----------
+  let onAlarmChange = () => {};
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const alarm = Object.assign({on: false, time: '07:30', snooze: null}, load('jarvisAlarm') || {});
@@ -339,6 +346,7 @@ body.night .grid,body.night .sub{opacity:.6}
     b.classList.toggle('on', alarm.on);
     b.innerHTML = !alarm.on ? 'Alarm off' : alarm.armedNeedsTap ? '<span class="warn">Tap to arm alarm</span>' : `Alarm ${alarm.snooze ? alarm.snooze + ' (snooze)' : alarm.time}`;
     el('alarmTime').value = alarm.time;
+    onAlarmChange();
   };
 
   el('alarmBtn').addEventListener('click', () => { if (alarm.on && alarm.armedNeedsTap) { unlock(); return; } el('setOv').classList.add('show'); });
@@ -351,6 +359,177 @@ body.night .grid,body.night .sub{opacity:.6}
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
   drawAlarm();
 
+  // ---------- Air quality (Open-Meteo, free) ----------
+  let air = null;
+  const getAir = async () => {
+    try {
+      const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${place.lat}&longitude=${place.lon}&current=european_aqi,pm2_5&timezone=auto`);
+      if (r.ok) { air = await r.json(); renderAll(); }
+    } catch (e) {}
+  };
+
+  // ---------- Focus timer ----------
+  const focus = {end: 0, mins: 25};
+  const startFocus = () => { unlock(); focus.end = focus.end ? 0 : Date.now() + focus.mins * 60000; renderAll(); };
+
+  // ---------- Note ----------
+  let note = load('jarvisNote') || 'Tap to write a note';
+  const editNote = () => { const t = prompt('Note for the wall screen', note); if (t !== null) { note = t.trim() || 'Tap to write a note'; store('jarvisNote', note); renderAll(); } };
+
+  // ---------- Moon ----------
+  const moonPhase = d => {
+    const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+    const age = (((d - ref) / 86400000) % syn + syn) % syn;
+    const names = ['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+    return {age, frac: age / syn, name: names[Math.floor((age / syn) * 8 + 0.5) % 8], days: Math.round(age)};
+  };
+  const moonSvg = f => {
+    // lit fraction drawn with two arcs; f 0=new, .5=full
+    const k = Math.cos(f * 2 * Math.PI), sweep = f < .5 ? 1 : 0, rx = Math.abs(k) * 15;
+    const inner = k > 0 ? (f < .5 ? 0 : 1) : (f < .5 ? 1 : 0);
+    return `<svg class="moon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#13232e"/><path d="M17 2 A15 15 0 0 ${sweep} 17 32 A${rx.toFixed(2)} 15 0 0 ${inner} 17 2Z" fill="#e8f4f8"/></svg>`;
+  };
+
+  const QUOTES = ['"Sometimes you gotta run before you can walk."','"Do or do not. There is no try."','"Small steps every day."','"Future you will thank you, sir."','"Done is better than perfect."','"Discipline is choosing what you want most over what you want now."','"The best time to start was yesterday. The next best is now."'];
+  const one = a => a[Math.floor(Date.now() / 3600000) % a.length];
+  const DAY3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const R0 = x => Math.round(x);
+
+  // ---------- Module catalogue ----------
+  // Each: id, name, about, html(now) -> inner HTML. Optional tap(), live (re-render every second), pin() (keep on screen).
+  const MODULES = [
+    {id: 'weather', name: 'Weather now', about: 'Temp, conditions, wind', html: () => !wx ? '<h3>Weather</h3><div class="small">Checking the skies…</div>' :
+      `<h3>${place.name}</h3><div class="big">${R0(wx.current.temperature_2m)}°</div><div class="small">${WMO[wx.current.weather_code] || ''}<br>Feels ${R0(wx.current.apparent_temperature)}°, ${R0(wx.current.wind_speed_10m)} mph</div>`},
+    {id: 'today', name: 'Today', about: 'High, low, rain, sun', html: now => {
+      if (!wx) return '<h3>Today</h3><div class="small">Loading…</div>';
+      const d = wx.daily, sr = new Date(d.sunrise[0]), ss = new Date(d.sunset[0]);
+      const rain = wx.rainAt ? `<span class="warn">Rain ${wx.rainAt - now < 3600000 ? 'now' : 'from ' + pad(wx.rainAt.getHours()) + ':00'}</span>` : `Rain chance ${d.precipitation_probability_max[0]}%`;
+      return `<h3>Today</h3><div class="small">High <b>${R0(d.temperature_2m_max[0])}°</b>&nbsp; Low <b>${R0(d.temperature_2m_min[0])}°</b><br>${rain}<br>${now < ss ? `Sun ${hm(sr)}–${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`}</div>`;
+    }},
+    {id: 'hours', name: 'Next hours', about: 'Rain chance, next 8 hours', html: now => {
+      if (!wx) return '<h3>Next hours</h3><div class="small">Loading…</div>';
+      const h = wx.hourly; let i = h.time.findIndex(t => new Date(t) > new Date(now.getTime() - 3600000)); if (i < 0) i = 0;
+      const sl = h.time.slice(i, i + 8).map((t, k) => ({hr: new Date(t).getHours(), p: h.precipitation_probability[i + k], t: h.temperature_2m[i + k]}));
+      return `<h3>Rain · next 8h</h3><div class="bars">${sl.map(x => `<i style="height:${Math.max(4, x.p)}%" title="${x.p}%"></i>`).join('')}</div><div class="hrs"><span>${pad(sl[0].hr)}</span><span>${pad(sl[sl.length - 1].hr)}</span></div>`;
+    }},
+    {id: 'days', name: '3-day forecast', about: 'Next three days', html: () => {
+      if (!wx) return '<h3>Forecast</h3><div class="small">Loading…</div>';
+      const d = wx.daily;
+      return `<h3>Forecast</h3><div class="days3">${[1, 2, 3].map(i => `<div>${DAY3[new Date(d.time[i] + 'T12:00').getDay()]}<b>${R0(d.temperature_2m_max[i])}°</b>${(WMO[d.weather_code[i]] || '').split(/[ ,]/)[0]}</div>`).join('')}</div>`;
+    }},
+    {id: 'air', name: 'Air and UV', about: 'Air quality and UV index', html: () => {
+      const aqi = air && air.current ? air.current.european_aqi : null;
+      const lvl = aqi == null ? 'Loading…' : aqi <= 20 ? 'Good' : aqi <= 40 ? 'Fair' : aqi <= 60 ? 'Moderate' : aqi <= 80 ? 'Poor' : 'Very poor';
+      const uv = wx ? wx.daily.uv_index_max[0] : null;
+      return `<h3>Air quality</h3><div class="big">${aqi == null ? '--' : R0(aqi)}</div><div class="small">${lvl}${uv != null ? `<br>UV max ${uv.toFixed(0)}${uv >= 6 ? ' <span class="warn">high</span>' : ''}` : ''}</div>`;
+    }},
+    {id: 'count', name: 'Countdowns', about: 'Christmas, New Year, Exeter', html: now => {
+      const list = EVENTS.map(ev => ({name: ev.name, n: daysTo(now, ev)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n).slice(0, 2);
+      return '<h3>Countdown</h3>' + list.map((e, i) => i === 0
+        ? `<div class="big">${e.n === 0 ? 'Today' : e.n + (e.n === 1 ? ' day' : ' days')}</div><div class="small">${e.name}</div>`
+        : `<div class="small">${e.name} in <b>${e.n}</b>d</div>`).join('');
+    }},
+    {id: 'week', name: 'This week', about: 'Week view and week number', html: now => {
+      const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      const jan4 = new Date(now.getFullYear(), 0, 4), wk = 1 + Math.round(((mon - jan4) / 86400000 + ((jan4.getDay() + 6) % 7)) / 7);
+      const days = Array.from({length: 7}, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+      return `<h3>Week ${wk}</h3><div class="week">${'MTWTFSS'.split('').map(c => `<span>${c}</span>`).join('')}${days.map(d => `<span class="${d.toDateString() === now.toDateString() ? 'today' : ''}">${d.getDate()}</span>`).join('')}</div>`;
+    }},
+    {id: 'year', name: 'Year progress', about: 'How far through the year', html: now => {
+      const y0 = new Date(now.getFullYear(), 0, 1), y1 = new Date(now.getFullYear() + 1, 0, 1);
+      const pct = (now - y0) / (y1 - y0) * 100, day = Math.floor((now - y0) / 86400000) + 1;
+      return `<h3>${now.getFullYear()}</h3><div class="big">${pct.toFixed(1)}%</div><div class="prog"><i style="width:${pct}%"></i></div><div class="small">Day ${day} of ${Math.round((y1 - y0) / 86400000)}</div>`;
+    }},
+    {id: 'moon', name: 'Moon', about: 'Tonight\'s moon phase', html: now => {
+      const m = moonPhase(now), full = Math.round(((14.765 - m.age) % 29.53 + 29.53) % 29.53);
+      return `<h3>Moon</h3>${moonSvg(m.frac)}<div class="small"><b>${m.name}</b><br>${full === 0 ? 'Full tonight' : 'Full in ' + full + 'd'}</div>`;
+    }},
+    {id: 'alarm', name: 'Alarm', about: 'Next alarm and time left', tap: () => el('setOv').classList.add('show'), html: now => {
+      if (!alarm.on) return '<h3>Alarm</h3><div class="big">Off</div><div class="small">Tap to set</div>';
+      const [hh, mm] = (alarm.snooze || alarm.time).split(':').map(Number);
+      let t = new Date(now); t.setHours(hh, mm, 0, 0); if (t <= now) t.setDate(t.getDate() + 1);
+      const mins = Math.round((t - now) / 60000);
+      return `<h3>Alarm${alarm.snooze ? ' (snooze)' : ''}</h3><div class="big">${alarm.snooze || alarm.time}</div><div class="small">${alarm.armedNeedsTap ? '<span class="warn">Tap Alarm below to arm</span>' : `In ${Math.floor(mins / 60)}h ${mins % 60}m`}</div>`;
+    }},
+    {id: 'focus', name: 'Focus timer', about: '25 min timer, tap to start', live: true, tap: startFocus, pin: () => focus.end > Date.now(), html: now => {
+      if (focus.end && focus.end <= now) { focus.end = 0; chime(0.6); setTimeout(() => speak('Focus session complete, sir. Take a break.'), 900); }
+      if (!focus.end) return '<h3>Focus</h3><div class="big">25:00</div><div class="small">Tap to start</div>';
+      const left = Math.max(0, focus.end - now), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+      return `<h3>Focus</h3><div class="big">${pad(m)}:${pad(sec)}</div><div class="prog"><i style="width:${100 - left / (focus.mins * 600)}%"></i></div><div class="small">Tap to stop</div>`;
+    }},
+    {id: 'note', name: 'Note', about: 'A note you write on the screen', tap: editNote, html: () => {
+      const d = document.createElement('div'); d.textContent = note;
+      return `<h3>Note</h3><div class="small" style="font-size:16px">${d.innerHTML}</div>`;
+    }},
+    {id: 'quote', name: 'Motivation', about: 'A line to keep you going', html: () => `<h3>JARVIS says</h3><div class="quote">${one(QUOTES)}</div>`}
+  ];
+  const byId = Object.fromEntries(MODULES.map(m => [m.id, m]));
+  const cfg = Object.assign({on: ['weather', 'today', 'hours', 'days', 'count', 'week', 'moon', 'alarm', 'focus'], speed: 10}, load('jarvisMods') || {});
+  cfg.on = cfg.on.filter(id => byId[id]);
+
+  // ---------- Slots and rotation ----------
+  const grid = el('grid');
+  const slotCount = () => matchMedia('(orientation:landscape) and (max-height:520px)').matches ? 4 : 3;
+  let slots = [], pinned = new Set(), queuePos = 0, turn = 0;
+  const fill = () => {
+    const n = Math.min(slotCount(), cfg.on.length || 1);
+    slots = slots.filter(id => cfg.on.includes(id)).slice(0, n);
+    for (const id of cfg.on) if (slots.length < n && !slots.includes(id)) slots.push(id);
+    grid.innerHTML = slots.map((id, i) => `<div class="card" data-i="${i}"></div>`).join('');
+    renderAll();
+  };
+  const renderCard = (card, id, now) => {
+    const m = byId[id]; if (!m) { card.innerHTML = ''; return; }
+    card.innerHTML = m.html(now);
+    card.classList.toggle('tap', true);
+    card.classList.toggle('pinned', pinned.has(id));
+    card.dataset.id = id;
+  };
+  const renderAll = () => { const now = new Date(); grid.querySelectorAll('.card').forEach((c, i) => renderCard(c, slots[i], now)); };
+  const renderLive = () => { const now = new Date(); grid.querySelectorAll('.card').forEach((c, i) => { if (byId[slots[i]] && byId[slots[i]].live) renderCard(c, slots[i], now); }); };
+  const rotate = () => {
+    if (!cfg.speed || cfg.on.length <= slots.length) return;
+    const cards = grid.querySelectorAll('.card');
+    for (let k = 0; k < slots.length; k++) {
+      const i = (turn + k) % slots.length, id = slots[i], m = byId[id];
+      if (pinned.has(id) || (m && m.pin && m.pin())) continue;
+      // next module not already showing
+      let next = null;
+      for (let t = 0; t < cfg.on.length; t++) { const c = cfg.on[(queuePos + t) % cfg.on.length]; if (!slots.includes(c)) { next = c; queuePos = (queuePos + t + 1) % cfg.on.length; break; } }
+      if (!next) return;
+      turn = i + 1;
+      const card = cards[i];
+      card.classList.add('out');
+      setTimeout(() => { slots[i] = next; renderCard(card, next, new Date()); card.classList.remove('out'); }, 450);
+      return;
+    }
+  };
+  let rotTimer = null;
+  const setRot = () => { clearInterval(rotTimer); if (cfg.speed) rotTimer = setInterval(rotate, cfg.speed * 1000); };
+  grid.addEventListener('click', e => {
+    const card = e.target.closest('.card'); if (!card) return;
+    const m = byId[card.dataset.id]; if (!m) return;
+    if (m.tap) { m.tap(); return; }
+    pinned.has(m.id) ? pinned.delete(m.id) : pinned.add(m.id);
+    renderAll();
+  });
+  matchMedia('(orientation:landscape) and (max-height:520px)').addEventListener('change', fill);
+  onAlarmChange = () => renderAll();
+
+  // ---------- Module picker ----------
+  const drawPicker = () => {
+    el('modList').innerHTML = MODULES.map(m => `<label><input type="checkbox" value="${m.id}" ${cfg.on.includes(m.id) ? 'checked' : ''}><span>${m.name}<small>${m.about}</small></span></label>`).join('');
+    el('speed').innerHTML = [[0, 'Off'], [6, 'Fast'], [10, 'Normal'], [20, 'Slow']].map(([v, t]) => `<button type="button" data-v="${v}" class="${cfg.speed === v ? 'sel' : ''}">${t}</button>`).join('');
+  };
+  el('modBtn').addEventListener('click', () => { drawPicker(); el('modOv').classList.add('show'); });
+  el('modList').addEventListener('change', () => {
+    const ticked = [...el('modList').querySelectorAll('input:checked')].map(x => x.value);
+    cfg.on = MODULES.map(m => m.id).filter(id => ticked.includes(id));
+    store('jarvisMods', cfg); fill();
+  });
+  el('speed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cfg.speed = +b.dataset.v; store('jarvisMods', cfg); setRot(); drawPicker(); });
+  el('modClose').addEventListener('click', () => el('modOv').classList.remove('show'));
+
   // Clock loop
   const t0 = Date.now();
   let lastMin = -1;
@@ -358,17 +537,20 @@ body.night .grid,body.night .sub{opacity:.6}
     const now = new Date(), h = now.getHours();
     el('time').innerHTML = `${pad(h)}:${pad(now.getMinutes())}<span class="sec">${pad(now.getSeconds())}</span>`;
     checkAlarm(now);
+    renderLive();
     if (now.getMinutes() === lastMin) return;
     lastMin = now.getMinutes();
     el('date').textContent = `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
     el('hello').textContent = h < 5 ? 'Burning the midnight oil, sir' : h < 12 ? 'Good morning, sir' : h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
     document.body.classList.toggle('night', h >= 23 || h < 7);
     el('sub').textContent = line(h, now);
-    drawCount(now);
     drawWeather();
+    renderAll();
     // reload at 04:00 to pick up new versions, but never while an alarm is armed (sound would be locked again)
     if (h === 4 && now.getMinutes() === 0 && Date.now() - t0 > 3600000 && !alarm.on) location.reload();
   };
+  fill();
+  setRot();
   tick();
   setInterval(tick, 1000);
 
