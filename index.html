@@ -59,6 +59,20 @@ body.night .grid,body.night .sub{opacity:.6}
 .foot{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
+.alarmbtn{background:none;border:0;color:inherit;font:inherit;padding:0;min-height:24px;cursor:pointer}
+.alarmbtn.on{color:var(--core)}
+.ov{position:fixed;inset:0;background:rgba(2,6,10,.94);display:none;place-items:center;padding:20px;z-index:5}
+.ov.show{display:grid}
+.panel{width:min(100%,360px);border:1px solid var(--line);border-radius:16px;padding:18px;background:#06111a;text-align:center}
+.panel h2{margin:0 0 10px;font-size:26px;color:var(--core)}
+.panel p{margin:8px 0;color:var(--dim);font-size:15px}
+.panel input[type=time]{font:700 40px Rajdhani,system-ui,sans-serif;color:var(--core);background:transparent;border:1px solid var(--line);border-radius:10px;padding:4px 10px;width:100%;text-align:center;color-scheme:dark}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.row button{flex:1 1 40%;min-height:48px;border-radius:24px;border:1px solid var(--cy);background:transparent;color:var(--cy);font:600 17px Rajdhani,system-ui,sans-serif}
+.row button.main{background:var(--cy);color:#04080d}
+.ring h2{font-size:clamp(34px,10vw,52px)}
+.ring .row button{min-height:72px;font-size:22px}
+.ring .big{margin:6px 0}
 </style>
 </head>
 <body>
@@ -94,9 +108,33 @@ body.night .grid,body.night .sub{opacity:.6}
     </div>
   </div>
   <div class="foot">
-    <span><span class="dot"></span>JARVIS terminal</span>
+    <span><span class="dot"></span>JARVIS</span>
     <span id="wUpd">Weather not loaded</span>
-    <span id="up">Uptime 0m</span>
+    <button class="alarmbtn" id="alarmBtn" type="button">Alarm off</button>
+  </div>
+</div>
+<div class="ov" id="setOv">
+  <div class="panel">
+    <h2>Alarm</h2>
+    <input type="time" id="alarmTime" value="07:30">
+    <p id="alarmNote">Keep this screen open overnight. The alarm only works while the JARVIS screen is showing.</p>
+    <div class="row">
+      <button class="main" id="alarmOn" type="button">Set alarm</button>
+      <button id="alarmOff" type="button">Turn off</button>
+      <button id="alarmTest" type="button">Test sound</button>
+      <button id="alarmClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+<div class="ov ring" id="ringOv">
+  <div class="panel">
+    <h2 id="ringTitle">Good morning, sir</h2>
+    <div class="big" id="ringTime"></div>
+    <p id="ringBrief"></p>
+    <div class="row">
+      <button class="main" id="ringStop" type="button">I'm up</button>
+      <button id="ringSnooze" type="button">Snooze 9 min</button>
+    </div>
   </div>
 </div>
 <script>
@@ -211,12 +249,115 @@ body.night .grid,body.night .sub{opacity:.6}
     return lines[Math.floor(now.getMinutes() / 15) % lines.length];
   };
 
+
+  // ---------- Alarm ----------
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const alarm = Object.assign({on: false, time: '07:30', snooze: null}, load('jarvisAlarm') || {});
+  let unlocked = false, ctx = null, ringing = false, ringTimer = null, ringStart = 0, lastFired = '';
+  if (alarm.on) alarm.armedNeedsTap = true; // after a reload the sound must be unlocked by a tap again
+
+  const unlock = () => {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback'; // ring even on silent switch (newer iOS)
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      ctx.resume();
+      const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+      src.buffer = b; src.connect(ctx.destination); src.start(0);
+      if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }
+      unlocked = true; alarm.armedNeedsTap = false;
+    } catch (e) {}
+    drawAlarm();
+  };
+  // keep the audio session awake overnight with an inaudible blip every 4 minutes
+  setInterval(() => {
+    if (!ctx || !unlocked) return;
+    try { ctx.resume(); const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0.0001; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.05); } catch (e) {}
+  }, 240000);
+
+  const chime = vol => {
+    if (!ctx) return;
+    ctx.resume();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.18;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1);
+    });
+  };
+  const briefing = () => {
+    const now = new Date();
+    let s = `Good morning, sir. It is ${now.getHours()}:${pad(now.getMinutes())} on ${DAYS[now.getDay()]} the ${now.getDate()}.`;
+    if (wx) {
+      s += ` It is ${Math.round(wx.current.temperature_2m)} degrees and ${(WMO[wx.current.weather_code] || 'unclear').toLowerCase()}, with a high of ${Math.round(wx.daily.temperature_2m_max[0])}.`;
+      s += wx.rainAt ? ` Rain is likely from ${wx.rainAt.getHours()} o'clock, so take an umbrella.` : ' No rain expected.';
+    }
+    const ev = EVENTS.map(e => ({name: e.name, n: daysTo(now, e)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n)[0];
+    if (ev) s += ev.n === 0 ? ` Today is ${ev.name}.` : ` ${ev.n} days until ${ev.name.replace(' (about)', '')}.`;
+    return s;
+  };
+  const speak = text => {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang) && /Daniel|Arthur|Male/i.test(v.name)) || speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang));
+    if (v) u.voice = v;
+    u.lang = 'en-GB'; u.rate = 0.95;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  };
+
+  const ring = () => {
+    if (ringing) return;
+    ringing = true; ringStart = Date.now();
+    el('ringTime').textContent = hm(new Date());
+    el('ringBrief').textContent = briefing();
+    el('ringOv').classList.add('show');
+    let n = 0;
+    const loop = () => {
+      if (!ringing) return;
+      const mins = (Date.now() - ringStart) / 60000;
+      if (mins > 15) { stopRing(); return; }          // give up after 15 minutes
+      chime(Math.min(0.9, 0.25 + n * 0.05));          // gets louder
+      n++;
+      if (n === 4) speak(el('ringBrief').textContent); // briefing after a few chimes
+      ringTimer = setTimeout(loop, n >= 4 && n < 10 ? 9000 : 2500);
+    };
+    loop();
+  };
+  const stopRing = () => {
+    ringing = false; clearTimeout(ringTimer);
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    el('ringOv').classList.remove('show');
+  };
+  const checkAlarm = now => {
+    if (!alarm.on) return;
+    const key = now.toDateString() + hm(now);
+    const target = alarm.snooze || alarm.time;
+    if (hm(now) === target && lastFired !== key) { lastFired = key; alarm.snooze = null; store('jarvisAlarm', alarm); ring(); }
+  };
+  const drawAlarm = () => {
+    const b = el('alarmBtn');
+    b.classList.toggle('on', alarm.on);
+    b.innerHTML = !alarm.on ? 'Alarm off' : alarm.armedNeedsTap ? '<span class="warn">Tap to arm alarm</span>' : `Alarm ${alarm.snooze ? alarm.snooze + ' (snooze)' : alarm.time}`;
+    el('alarmTime').value = alarm.time;
+  };
+
+  el('alarmBtn').addEventListener('click', () => { if (alarm.on && alarm.armedNeedsTap) { unlock(); return; } el('setOv').classList.add('show'); });
+  el('alarmOn').addEventListener('click', () => { alarm.time = el('alarmTime').value || '07:30'; unlock(); alarm.on = true; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); chime(0.3); });
+  el('alarmOff').addEventListener('click', () => { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); });
+  el('alarmTest').addEventListener('click', () => { unlock(); chime(0.6); setTimeout(() => speak(briefing()), 1000); });
+  el('alarmClose').addEventListener('click', () => el('setOv').classList.remove('show'));
+  el('ringStop').addEventListener('click', () => { stopRing(); });
+  el('ringSnooze').addEventListener('click', () => { const t = new Date(Date.now() + 9 * 60000); alarm.snooze = hm(t); store('jarvisAlarm', alarm); stopRing(); drawAlarm(); });
+  if ('speechSynthesis' in window) speechSynthesis.getVoices();
+  drawAlarm();
+
   // Clock loop
   const t0 = Date.now();
   let lastMin = -1;
   const tick = () => {
     const now = new Date(), h = now.getHours();
     el('time').innerHTML = `${pad(h)}:${pad(now.getMinutes())}<span class="sec">${pad(now.getSeconds())}</span>`;
+    checkAlarm(now);
     if (now.getMinutes() === lastMin) return;
     lastMin = now.getMinutes();
     el('date').textContent = `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
@@ -225,10 +366,8 @@ body.night .grid,body.night .sub{opacity:.6}
     el('sub').textContent = line(h, now);
     drawCount(now);
     drawWeather();
-    const m = Math.floor((Date.now() - t0) / 60000);
-    el('up').textContent = `Uptime ${m >= 1440 ? Math.floor(m / 1440) + 'd ' : ''}${m >= 60 ? Math.floor(m / 60) % 24 + 'h ' : ''}${m % 60}m`;
-    // reload at 04:00 to pick up new versions
-    if (h === 4 && now.getMinutes() === 0 && Date.now() - t0 > 3600000) location.reload();
+    // reload at 04:00 to pick up new versions, but never while an alarm is armed (sound would be locked again)
+    if (h === 4 && now.getMinutes() === 0 && Date.now() - t0 > 3600000 && !alarm.on) location.reload();
   };
   tick();
   setInterval(tick, 1000);
