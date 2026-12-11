@@ -165,6 +165,7 @@ body.listening .spin{animation-duration:4s}
 body.listening .pulse{animation-duration:.8s}
 .rings{cursor:pointer}
 .heard{color:var(--core)}
+.sub{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body>
@@ -199,6 +200,7 @@ body.listening .pulse{animation-duration:.8s}
     <p>Pick what rotates under the clock. Tap a card to pin it.</p>
     <div class="mods" id="modList"></div>
     <div class="speed" id="speed"></div>
+    <label class="vlab" style="justify-content:space-between"><span>JARVIS speaks out loud</span><input type="checkbox" id="voiceOn" style="width:24px;height:24px;accent-color:var(--cy)"></label>
     <div class="row"><button class="main" id="modClose" type="button">Done</button></div>
   </div>
 </div>
@@ -407,8 +409,9 @@ body.listening .pulse{animation-duration:.8s}
            vs.find(v => /Daniel/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Daniel/i.test(v.name)) ||
            vs.find(v => /Male|Oliver|George|Malcolm/i.test(v.name)) || vs[0];
   };
+  let voiceOn = load('jarvisVoiceOn') === true; // off by default: Safari's voices are poor, replies show as text
   const speak = text => {
-    if (!('speechSynthesis' in window)) return;
+    if (!voiceOn || !('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) u.voice = v;
@@ -668,7 +671,8 @@ body.listening .pulse{animation-duration:.8s}
     el('modList').innerHTML = MODULES.map(m => `<label><input type="checkbox" value="${m.id}" ${cfg.on.includes(m.id) ? 'checked' : ''}><span>${m.name}<small>${m.about}</small></span></label>`).join('');
     el('speed').innerHTML = [[0, 'Off'], [6, 'Fast'], [10, 'Normal'], [20, 'Slow']].map(([v, t]) => `<button type="button" data-v="${v}" class="${cfg.speed === v ? 'sel' : ''}">${t}</button>`).join('');
   };
-  el('modBtn').addEventListener('click', () => { drawPicker(); el('modOv').classList.add('show'); });
+  el('voiceOn').addEventListener('change', e => { voiceOn = e.target.checked; store('jarvisVoiceOn', voiceOn); if (voiceOn) { unlock(); speak('Voice restored, sir.'); } });
+  el('modBtn').addEventListener('click', () => { el('voiceOn').checked = voiceOn; drawPicker(); el('modOv').classList.add('show'); });
   el('modList').addEventListener('change', () => {
     const ticked = [...el('modList').querySelectorAll('input:checked')].map(x => x.value);
     cfg.on = MODULES.map(m => m.id).filter(id => ticked.includes(id));
@@ -716,7 +720,7 @@ body.listening .pulse{animation-duration:.8s}
   // ---------- Voice commands (tap mic or the clock) ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
-  const say = (text, show = true) => { if (show) el('sub').textContent = text; speak(text); };
+  const say = (text, show = true) => { if (show || !voiceOn) el('sub').textContent = text; speak(text); };
   const parseTime = t => {
     // "7", "7:30", "7 30", "730", "7.30", with optional am/pm, "half past 7", "quarter to 8"
     let m = t.match(/half past (\d{1,2})/); if (m) return [ +m[1] % 24, 30, /pm|evening|tonight/.test(t) ];
