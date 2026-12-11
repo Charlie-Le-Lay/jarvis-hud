@@ -245,14 +245,19 @@ body.night .grid,body.night .sub{opacity:.6}
   setInterval(getWeather, 15 * 60000);
 
   // JARVIS lines
+  // JARVIS's on-screen lines: polite, dry, a little cheeky
+  const pick = (a, seed) => a[Math.abs(seed) % a.length];
   const line = (h, now) => {
-    if (h >= 23 || h < 6) return 'Night mode. Do get some sleep, sir.';
-    if (wx && wx.rainAt) return `Rain expected around ${pad(wx.rainAt.getHours())}:00. An umbrella is advised.`;
-    if (wx && wx.current.temperature_2m <= 3) return 'Rather cold out. A coat would be wise.';
-    if (h < 9) return 'Systems online. Shall we make today count?';
-    if (h >= 21) return 'Winding down. Tomorrow awaits.';
-    const lines = ['All systems nominal.', 'Standing by, sir.', 'At your service.', 'Everything is under control. Mostly.'];
-    return lines[Math.floor(now.getMinutes() / 15) % lines.length];
+    const seed = Math.floor(now.getTime() / 900000); // changes every 15 minutes
+    if (h >= 23 || h < 6) return pick(['Night mode, sir. The screen is dimmed and so, ideally, are you.', 'It is rather late, sir. Even I am pretending to sleep.', 'Do get some rest, sir. The world will still be here, regrettably.'], seed);
+    if (wx && wx.rainAt) return pick([`Rain expected around ${pad(wx.rainAt.getHours())}:00. An umbrella, sir, unless soggy is the look.`, `Rain from ${pad(wx.rainAt.getHours())}:00. I'd take a coat. I'd take two, but I'm cautious.`], seed);
+    if (wx && wx.current.temperature_2m <= 3) return pick(['Bitterly cold out, sir. Every layer you own is recommended.', 'Near freezing. A coat would be wise, and a hat would be wiser.'], seed);
+    if (h < 9) return pick(['Good morning, sir. The day has begun, with or without you.', 'Systems online. Coffee is advised, sir.', 'Rise and shine, sir. Mostly rise.'], seed);
+    if (h < 12) return pick(['All systems nominal, sir.', 'Productive morning, I trust? I shan\'t check.', 'Standing by, sir. Patiently. As ever.'], seed);
+    if (h < 14) return pick(['Lunchtime, sir. Something green would not kill you.', 'Midday. A fine time to have achieved something.'], seed);
+    if (h < 18) return pick(['At your service, sir.', 'Everything is under control. Mostly.', 'Afternoon slump detected. Hydrate, sir.', 'I\'d suggest a short walk. I\'d join you, but, well.'], seed);
+    if (h < 21) return pick(['Good evening, sir. The hard part of the day is over.', 'Evening, sir. Shall we pretend that went to plan?'], seed);
+    return pick(['Winding down, sir. Tomorrow will arrive regardless.', 'Perhaps one more episode, sir. I\'m told that\'s what they all say.'], seed);
   };
 
 
@@ -292,23 +297,41 @@ body.night .grid,body.night .sub{opacity:.6}
       o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1);
     });
   };
+  const ordinal = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+  const spokenTime = d => { const h = d.getHours(), m = d.getMinutes(); return m === 0 ? `${h} o'clock` : `${h} ${m < 10 ? 'oh ' + m : m}`; };
+  let snoozes = 0;
   const briefing = () => {
-    const now = new Date();
-    let s = `Good morning, sir. It is ${now.getHours()}:${pad(now.getMinutes())} on ${DAYS[now.getDay()]} the ${now.getDate()}.`;
+    const now = new Date(), seed = now.getDate() + now.getMonth() * 31;
+    const greet = snoozes === 0
+      ? pick(['Good morning, sir. I trust you slept well, or at least horizontally.', 'Rise and shine, sir. Mostly rise.', 'Good morning, sir. The day has started without you, but I have asked it to wait.', 'Wakey wakey, sir. Your public awaits.'], seed)
+      : snoozes === 1 ? 'Good morning again, sir. Round two.' : `Snooze number ${snoozes}, sir. I admire the commitment.`;
+    let s = `${greet} It is ${spokenTime(now)} on ${DAYS[now.getDay()]} the ${ordinal(now.getDate())}.`;
     if (wx) {
-      s += ` It is ${Math.round(wx.current.temperature_2m)} degrees and ${(WMO[wx.current.weather_code] || 'unclear').toLowerCase()}, with a high of ${Math.round(wx.daily.temperature_2m_max[0])}.`;
-      s += wx.rainAt ? ` Rain is likely from ${wx.rainAt.getHours()} o'clock, so take an umbrella.` : ' No rain expected.';
+      const t = Math.round(wx.current.temperature_2m), hi = Math.round(wx.daily.temperature_2m_max[0]);
+      const cond = (WMO[wx.current.weather_code] || 'unclear').toLowerCase();
+      s += ` Outside it is ${t} degrees and ${cond}, rising to ${hi}.`;
+      if (t <= 2) s += ' Bitterly cold, sir. I recommend every layer you own.';
+      else if (t >= 22) s += ' Positively tropical, by British standards.';
+      s += wx.rainAt ? ` Rain is expected from ${(wx.rainAt.getHours() + 11) % 12 + 1} o'clock. An umbrella would be wise, unless getting soaked is part of the plan.` : pick([' No rain expected. Try not to waste it.', ' Dry all day, sir. A rare treat.'], seed);
     }
-    const ev = EVENTS.map(e => ({name: e.name, n: daysTo(now, e)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n)[0];
-    if (ev) s += ev.n === 0 ? ` Today is ${ev.name}.` : ` ${ev.n} days until ${ev.name.replace(' (about)', '')}.`;
+    const ev = EVENTS.map(e => ({name: e.name.replace(' (about)', ''), n: daysTo(now, e)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n)[0];
+    if (ev) s += ev.n === 0 ? ` And today is ${ev.name}. Do try to enjoy it.` : ev.name === 'Christmas' ? ` ${ev.n} days until Christmas. I'd ask about presents, but I'm sure you're on top of it.` : ` ${ev.n} days until ${ev.name}.`;
+    s += ' ' + pick(['Shall I put the kettle on? Figuratively speaking.', 'Up you get, sir. I believe in you. Broadly.', 'The day awaits, sir. It is not getting any younger, and neither are we.'], seed + 1);
     return s;
+  };
+  // Best British male voice on the phone. Download "Arthur" (Enhanced) in Settings > Accessibility > Spoken Content > Voices > English for the best one.
+  const pickVoice = () => {
+    const vs = speechSynthesis.getVoices().filter(v => /en[-_]GB/i.test(v.lang));
+    return vs.find(v => /Arthur/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Arthur/i.test(v.name)) ||
+           vs.find(v => /Daniel/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Daniel/i.test(v.name)) ||
+           vs.find(v => /Male|Oliver|George|Malcolm/i.test(v.name)) || vs[0];
   };
   const speak = text => {
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(text);
-    const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang) && /Daniel|Arthur|Male/i.test(v.name)) || speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang));
+    const v = pickVoice();
     if (v) u.voice = v;
-    u.lang = 'en-GB'; u.rate = 0.95;
+    u.lang = 'en-GB'; u.rate = 0.96; u.pitch = 0.9;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   };
 
@@ -354,8 +377,8 @@ body.night .grid,body.night .sub{opacity:.6}
   el('alarmOff').addEventListener('click', () => { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); });
   el('alarmTest').addEventListener('click', () => { unlock(); chime(0.6); setTimeout(() => speak(briefing()), 1000); });
   el('alarmClose').addEventListener('click', () => el('setOv').classList.remove('show'));
-  el('ringStop').addEventListener('click', () => { stopRing(); });
-  el('ringSnooze').addEventListener('click', () => { const t = new Date(Date.now() + 9 * 60000); alarm.snooze = hm(t); store('jarvisAlarm', alarm); stopRing(); drawAlarm(); });
+  el('ringStop').addEventListener('click', () => { stopRing(); speak(pick(['Splendid, sir. I shall alert the media.', 'Excellent. Vertical at last.', 'Very good, sir. Go and be brilliant.'], Date.now() / 1000 | 0)); snoozes = 0; });
+  el('ringSnooze').addEventListener('click', () => { snoozes++; const t = new Date(Date.now() + 9 * 60000); setTimeout(() => speak(snoozes === 1 ? 'Nine more minutes, sir. I shall be counting.' : snoozes === 2 ? 'Again, sir? Bold strategy.' : 'As you wish, sir. I shall note this in your file.'), 300); alarm.snooze = hm(t); store('jarvisAlarm', alarm); stopRing(); drawAlarm(); });
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
   drawAlarm();
 
@@ -370,7 +393,7 @@ body.night .grid,body.night .sub{opacity:.6}
 
   // ---------- Focus timer ----------
   const focus = {end: 0, mins: 25};
-  const startFocus = () => { unlock(); focus.end = focus.end ? 0 : Date.now() + focus.mins * 60000; renderAll(); };
+  const startFocus = () => { unlock(); focus.end = focus.end ? 0 : Date.now() + focus.mins * 60000; speak(focus.end ? 'Focus mode engaged, sir. I shall hold your calls.' : 'Focus abandoned. I shan\'t tell anyone.'); renderAll(); };
 
   // ---------- Note ----------
   let note = load('jarvisNote') || 'Tap to write a note';
@@ -452,7 +475,7 @@ body.night .grid,body.night .sub{opacity:.6}
       return `<h3>Alarm${alarm.snooze ? ' (snooze)' : ''}</h3><div class="big">${alarm.snooze || alarm.time}</div><div class="small">${alarm.armedNeedsTap ? '<span class="warn">Tap Alarm below to arm</span>' : `In ${Math.floor(mins / 60)}h ${mins % 60}m`}</div>`;
     }},
     {id: 'focus', name: 'Focus timer', about: '25 min timer, tap to start', live: true, tap: startFocus, pin: () => focus.end > Date.now(), html: now => {
-      if (focus.end && focus.end <= now) { focus.end = 0; chime(0.6); setTimeout(() => speak('Focus session complete, sir. Take a break.'), 900); }
+      if (focus.end && focus.end <= now) { focus.end = 0; chime(0.6); setTimeout(() => speak('Focus session complete, sir. Admirable work. Take five, you have earned it.'), 900); }
       if (!focus.end) return '<h3>Focus</h3><div class="big">25:00</div><div class="small">Tap to start</div>';
       const left = Math.max(0, focus.end - now), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
       return `<h3>Focus</h3><div class="big">${pad(m)}:${pad(sec)}</div><div class="prog"><i style="width:${100 - left / (focus.mins * 600)}%"></i></div><div class="small">Tap to stop</div>`;
@@ -541,7 +564,7 @@ body.night .grid,body.night .sub{opacity:.6}
     if (now.getMinutes() === lastMin) return;
     lastMin = now.getMinutes();
     el('date').textContent = `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
-    el('hello').textContent = h < 5 ? 'Burning the midnight oil, sir' : h < 12 ? 'Good morning, sir' : h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
+    el('hello').textContent = h < 5 ? 'Still up, sir?' : h < 12 ? 'Good morning, sir' : h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
     document.body.classList.toggle('night', h >= 23 || h < 7);
     el('sub').textContent = line(h, now);
     drawWeather();
