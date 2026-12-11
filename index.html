@@ -322,7 +322,8 @@ body.night .grid,body.night .sub{opacity:.6}
   // Best British male voice on the phone. Download "Arthur" (Enhanced) in Settings > Accessibility > Spoken Content > Voices > English for the best one.
   const pickVoice = () => {
     const vs = speechSynthesis.getVoices().filter(v => /en[-_]GB/i.test(v.lang));
-    return vs.find(v => /Arthur/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Arthur/i.test(v.name)) ||
+    return vs.find(v => /Jamie/i.test(v.name) && /Premium/i.test(v.name)) || vs.find(v => /Jamie/i.test(v.name)) ||
+           vs.find(v => /Arthur/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Arthur/i.test(v.name)) ||
            vs.find(v => /Daniel/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Daniel/i.test(v.name)) ||
            vs.find(v => /Male|Oliver|George|Malcolm/i.test(v.name)) || vs[0];
   };
@@ -375,7 +376,7 @@ body.night .grid,body.night .sub{opacity:.6}
   el('alarmBtn').addEventListener('click', () => { if (alarm.on && alarm.armedNeedsTap) { unlock(); return; } el('setOv').classList.add('show'); });
   el('alarmOn').addEventListener('click', () => { alarm.time = el('alarmTime').value || '07:30'; unlock(); alarm.on = true; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); chime(0.3); });
   el('alarmOff').addEventListener('click', () => { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); });
-  el('alarmTest').addEventListener('click', () => { unlock(); chime(0.6); setTimeout(() => speak(briefing()), 1000); });
+  el('alarmTest').addEventListener('click', () => { unlock(); const v = pickVoice(); el('alarmNote').textContent = 'Voice: ' + (v ? v.name : 'iPhone default') + '. Keep this screen open overnight.'; chime(0.6); setTimeout(() => speak(briefing()), 1000); });
   el('alarmClose').addEventListener('click', () => el('setOv').classList.remove('show'));
   el('ringStop').addEventListener('click', () => { stopRing(); speak(pick(['Splendid, sir. I shall alert the media.', 'Excellent. Vertical at last.', 'Very good, sir. Go and be brilliant.'], Date.now() / 1000 | 0)); snoozes = 0; });
   el('ringSnooze').addEventListener('click', () => { snoozes++; const t = new Date(Date.now() + 9 * 60000); setTimeout(() => speak(snoozes === 1 ? 'Nine more minutes, sir. I shall be counting.' : snoozes === 2 ? 'Again, sir? Bold strategy.' : 'As you wish, sir. I shall note this in your file.'), 300); alarm.snooze = hm(t); store('jarvisAlarm', alarm); stopRing(); drawAlarm(); });
