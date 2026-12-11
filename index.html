@@ -73,7 +73,7 @@ body.night .grid,body.night .sub{opacity:.6}
 .ring h2{font-size:clamp(34px,10vw,52px)}
 .ring .row button{min-height:72px;font-size:22px}
 .ring .big{margin:6px 0}
-.grid{grid-auto-rows:136px}
+.grid{grid-auto-rows:clamp(118px,22vh,150px)}
 .card{position:relative;overflow:hidden;transition:opacity .45s,transform .45s}
 .card.out{opacity:0;transform:translateY(8px)}
 .card.pinned{border-color:var(--cy)}
@@ -81,7 +81,7 @@ body.night .grid,body.night .sub{opacity:.6}
 .bars{display:flex;align-items:flex-end;gap:3px;height:46px;margin-top:4px}
 .bars i{flex:1;background:color-mix(in srgb,var(--cy) 60%,transparent);border-radius:2px 2px 0 0;min-height:2px}
 .hrs{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
-.days3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center;font-size:14px;margin-top:2px}
+.days3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:14px;margin-top:2px}
 .days3 b{display:block;color:var(--core);font-size:19px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;font-size:13px;margin-top:6px;color:var(--dim)}
 .week span.today{color:#04080d;background:var(--cy);border-radius:6px}
@@ -140,6 +140,22 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
 .secarc{transition:stroke-dashoffset .3s linear}
 @media (orientation:landscape) and (max-height:520px){.top{display:block}.chip{display:none}.ring .panel h2{font-size:30px}.ring .row button{min-height:52px}#ringBrief{display:none}}
 .ov .panel{max-height:100%;overflow-y:auto}
+.card{font-size:calc(16px * var(--k,1))}
+.card h3{font-size:.75em;margin-bottom:.35em}
+.card .big{font-size:2.2em !important}
+.card .small{font-size:.88em}
+.card .quote{font-size:.95em}
+.card .days3{font-size:.85em}.card .days3 b{font-size:1.2em}
+.card .week,.card .hrs{font-size:.8em}
+.card .bars{height:2.8em}
+.card .wi{width:2.1em;height:2.1em;top:1.6em}
+.card .moon{width:1.9em;height:1.9em}
+.card .big span{font-size:.6em}
+.card h3{white-space:nowrap;overflow:hidden}
+.card .week{gap:0;font-size:.72em}
+.days3 .ico{width:1.5em;height:1.5em;display:block;margin:2px auto 0}
+.foot{flex-wrap:nowrap}
+@media (max-width:360px){#wUpd{display:none}.foot .alarmbtn{padding:0 10px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -302,7 +318,7 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
     if (h >= 23 || h < 6) return pick(['Night mode, sir. The screen is dimmed and so, ideally, are you.', 'It is rather late, sir. Even I am pretending to sleep.', 'Do get some rest, sir. The world will still be here, regrettably.'], seed);
     if (wx && wx.rainAt) return pick([`Rain expected around ${pad(wx.rainAt.getHours())}:00. An umbrella, sir, unless soggy is the look.`, `Rain from ${pad(wx.rainAt.getHours())}:00. I'd take a coat. I'd take two, but I'm cautious.`], seed);
     if (wx && wx.current.temperature_2m <= 3) return pick(['Bitterly cold out, sir. Every layer you own is recommended.', 'Near freezing. A coat would be wise, and a hat would be wiser.'], seed);
-    if (h < 9) return pick(['Good morning, sir. The day has begun, with or without you.', 'Systems online. Coffee is advised, sir.', 'Rise and shine, sir. Mostly rise.'], seed);
+    if (h < 9) return Date.now() - wokeAt < 90 * 60000 ? pick(['The day has begun, sir, with or without you.', 'Coffee is advised, sir.', 'Rise and shine, sir. Mostly rise.'], seed) : pick(['Systems online, sir.', 'Early start, sir? Or a very late finish?'], seed);
     if (h < 12) return pick(['All systems nominal, sir.', 'Productive morning, I trust? I shan\'t check.', 'Standing by, sir. Patiently. As ever.'], seed);
     if (h < 14) return pick(['Lunchtime, sir. Something green would not kill you.', 'Midday. A fine time to have achieved something.'], seed);
     if (h < 18) return pick(['At your service, sir.', 'Everything is under control. Mostly.', 'Afternoon slump detected. Hydrate, sir.', 'I\'d suggest a short walk. I\'d join you, but, well.'], seed);
@@ -433,7 +449,7 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
   el('alarmOff').addEventListener('click', () => { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); });
   el('alarmTest').addEventListener('click', () => { unlock(); fillVoices(); const v = pickVoice(); el('alarmNote').textContent = 'Voice: ' + (v ? v.name : 'iPhone default (Spoken Content setting)') + '. Keep this screen open overnight.'; chime(0.6); setTimeout(() => speak(briefing()), 1000); });
   el('alarmClose').addEventListener('click', () => el('setOv').classList.remove('show'));
-  el('ringStop').addEventListener('click', () => { stopRing(); speak(pick(['Splendid, sir. I shall alert the media.', 'Excellent. Vertical at last.', 'Very good, sir. Go and be brilliant.'], Date.now() / 1000 | 0)); snoozes = 0; });
+  el('ringStop').addEventListener('click', () => { stopRing(); markAwake(); speak(pick(['Splendid, sir. I shall alert the media.', 'Excellent. Vertical at last.', 'Very good, sir. Go and be brilliant.'], Date.now() / 1000 | 0)); snoozes = 0; });
   el('ringSnooze').addEventListener('click', () => { snoozes++; const t = new Date(Date.now() + 9 * 60000); setTimeout(() => speak(snoozes === 1 ? 'Nine more minutes, sir. I shall be counting.' : snoozes === 2 ? 'Again, sir? Bold strategy.' : 'As you wish, sir. I shall note this in your file.'), 300); alarm.snooze = hm(t); store('jarvisAlarm', alarm); stopRing(); drawAlarm(); });
   const fillVoices = () => {
     if (!('speechSynthesis' in window)) return;
@@ -507,12 +523,12 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
   // Each: id, name, about, html(now) -> inner HTML. Optional tap(), live (re-render every second), pin() (keep on screen).
   const MODULES = [
     {id: 'weather', name: 'Weather now', about: 'Temp, conditions, wind', html: () => !wx ? '<h3>Weather</h3><div class="small">Checking the skies…</div>' :
-      `<h3>${place.name}</h3>${icon(wx.current.weather_code, true)}<div class="big">${R0(wx.current.temperature_2m)}°</div><div class="small">${WMO[wx.current.weather_code] || ''}<br>Feels ${R0(wx.current.apparent_temperature)}°, ${R0(wx.current.wind_speed_10m)} mph</div>`},
+      `<h3>${place.name}</h3>${icon(wx.current.weather_code, true)}<div class="big">${R0(wx.current.temperature_2m)}°</div><div class="small">${WMO[wx.current.weather_code] || ''}<span class="opt"><br>Feels ${R0(wx.current.apparent_temperature)}°, ${R0(wx.current.wind_speed_10m)} mph</span></div>`},
     {id: 'today', name: 'Today', about: 'High, low, rain, sun', html: now => {
       if (!wx) return '<h3>Today</h3><div class="small">Loading…</div>';
       const d = wx.daily, sr = new Date(d.sunrise[0]), ss = new Date(d.sunset[0]);
       const rain = wx.rainAt ? `<span class="warn">Rain ${wx.rainAt - now < 3600000 ? 'now' : 'from ' + pad(wx.rainAt.getHours()) + ':00'}</span>` : `Rain chance ${d.precipitation_probability_max[0]}%`;
-      return `<h3>Today</h3><div class="big" style="white-space:nowrap;font-size:30px">${R0(d.temperature_2m_max[0])}°<span style="font-size:.6em;color:var(--dim)"> / ${R0(d.temperature_2m_min[0])}°</span></div><div class="small">${rain}<br>${now < ss ? `Sunset ${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`}</div>`;
+      return `<h3>Today</h3><div class="big" style="white-space:nowrap">${R0(d.temperature_2m_max[0])}°<span style="font-size:.6em;color:var(--dim)"> / ${R0(d.temperature_2m_min[0])}°</span></div><div class="small">${rain}<span class="opt"><br>${now < ss ? `Sunset ${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`}</span></div>`;
     }},
     {id: 'hours', name: 'Next hours', about: 'Rain chance, next 8 hours', html: now => {
       if (!wx) return '<h3>Next hours</h3><div class="small">Loading…</div>';
@@ -523,30 +539,31 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
     {id: 'days', name: '3-day forecast', about: 'Next three days', html: () => {
       if (!wx) return '<h3>Forecast</h3><div class="small">Loading…</div>';
       const d = wx.daily;
-      return `<h3>Forecast</h3><div class="days3">${[1, 2, 3].map(i => `<div>${DAY3[new Date(d.time[i] + 'T12:00').getDay()]}<b>${R0(d.temperature_2m_max[i])}°</b>${(WMO[d.weather_code[i]] || '').split(/[ ,]/)[0]}</div>`).join('')}</div>`;
+      return `<h3>Forecast</h3><div class="days3">${[1, 2, 3].map(i => `<div>${DAY3[new Date(d.time[i] + 'T12:00').getDay()]}${icon(d.weather_code[i])}<b>${R0(d.temperature_2m_max[i])}°</b></div>`).join('')}</div>`;
     }},
     {id: 'air', name: 'Air and UV', about: 'Air quality and UV index', html: () => {
       const aqi = air && air.current ? air.current.european_aqi : null;
       const lvl = aqi == null ? 'Loading…' : aqi <= 20 ? 'Good' : aqi <= 40 ? 'Fair' : aqi <= 60 ? 'Moderate' : aqi <= 80 ? 'Poor' : 'Very poor';
       const uv = wx ? wx.daily.uv_index_max[0] : null;
-      return `<h3>Air quality</h3><div class="big">${aqi == null ? '--' : R0(aqi)}</div><div class="small">${lvl}${uv != null ? `<br>UV max ${uv.toFixed(0)}${uv >= 6 ? ' <span class="warn">high</span>' : ''}` : ''}</div>`;
+      return `<h3>Air</h3><div class="big">${aqi == null ? '--' : R0(aqi)}</div><div class="small">${lvl}${uv != null ? `<br>UV max ${uv.toFixed(0)}${uv >= 6 ? ' <span class="warn">high</span>' : ''}` : ''}</div>`;
     }},
     {id: 'count', name: 'Countdowns', about: 'Christmas, New Year, Exeter', html: now => {
       const list = EVENTS.map(ev => ({name: ev.name, n: daysTo(now, ev)})).filter(e => e.n >= 0).sort((a, b) => a.n - b.n).slice(0, 2);
-      return '<h3>Countdown</h3>' + list.map((e, i) => i === 0
+      return '<h3>Next up</h3>' + list.map((e, i) => i === 0
         ? `<div class="big">${e.n === 0 ? 'Today' : e.n + (e.n === 1 ? ' day' : ' days')}</div><div class="small">${e.name}</div>`
-        : `<div class="small">${e.name} in <b>${e.n}</b>d</div>`).join('');
+        : `<div class="small opt">${e.name} in <b>${e.n}</b>d</div>`).join('');
     }},
     {id: 'week', name: 'This week', about: 'Week view and week number', html: now => {
       const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
       const jan4 = new Date(now.getFullYear(), 0, 4), wk = 1 + Math.round(((mon - jan4) / 86400000 + ((jan4.getDay() + 6) % 7)) / 7);
-      const days = Array.from({length: 7}, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
-      return `<h3>Week ${wk}</h3><div class="week">${'MTWTFSS'.split('').map(c => `<span>${c}</span>`).join('')}${days.map(d => `<span class="${d.toDateString() === now.toDateString() ? 'today' : ''}">${d.getDate()}</span>`).join('')}</div>`;
+      const dow = (now.getDay() + 6) % 7, toWknd = 5 - dow;
+      const msg = dow >= 5 ? 'It\'s the weekend' : toWknd === 1 ? 'Weekend tomorrow' : `Weekend in ${toWknd} days`;
+      return `<h3>Week ${wk}</h3><div class="big">${DAY3[now.getDay()]}</div><div class="prog"><i style="width:${(dow + 1) / 7 * 100}%"></i></div><div class="small">${msg}</div>`;
     }},
     {id: 'year', name: 'Year progress', about: 'How far through the year', html: now => {
       const y0 = new Date(now.getFullYear(), 0, 1), y1 = new Date(now.getFullYear() + 1, 0, 1);
       const pct = (now - y0) / (y1 - y0) * 100, day = Math.floor((now - y0) / 86400000) + 1;
-      return `<h3>${now.getFullYear()}</h3><div class="big">${pct.toFixed(1)}%</div><div class="prog"><i style="width:${pct}%"></i></div><div class="small">Day ${day} of ${Math.round((y1 - y0) / 86400000)}</div>`;
+      return `<h3>${now.getFullYear()}</h3><div class="big">${pct.toFixed(1)}%</div><div class="prog"><i style="width:${pct}%"></i></div><div class="small opt">Day ${day} of ${Math.round((y1 - y0) / 86400000)}</div>`;
     }},
     {id: 'moon', name: 'Moon', about: 'Tonight\'s moon phase', html: now => {
       const m = moonPhase(now), full = Math.round(((14.765 - m.age) % 29.53 + 29.53) % 29.53);
@@ -567,7 +584,7 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
     }},
     {id: 'note', name: 'Note', about: 'A note you write on the screen', tap: editNote, html: () => {
       const d = document.createElement('div'); d.textContent = note;
-      return `<h3>Note</h3><div class="small" style="font-size:16px">${d.innerHTML}</div>`;
+      return `<h3>Note</h3><div class="small" style="font-size:1em">${d.innerHTML}</div>`;
     }},
     {id: 'quote', name: 'Motivation', about: 'A line to keep you going', html: () => `<h3>JARVIS says</h3><div class="quote">${one(QUOTES)}</div>`}
   ];
@@ -586,9 +603,21 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
     grid.innerHTML = slots.map((id, i) => `<div class="card" data-i="${i}"></div>`).join('');
     renderAll();
   };
+  // shrink a card's text until it fits its box (handles Display Zoom and long text)
+  const fitCard = card => {
+    let k = 1;
+    card.style.setProperty('--k', k);
+    const over = () => card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1;
+    while (k > 0.8 && over()) { k -= 0.04; card.style.setProperty('--k', k.toFixed(2)); }
+    if (over()) card.querySelectorAll('.opt').forEach(e => e.style.display = 'none'); // drop extra lines before going tiny
+    while (k > 0.62 && over()) { k -= 0.04; card.style.setProperty('--k', k.toFixed(2)); }
+  };
+  addEventListener('resize', () => grid.querySelectorAll('.card').forEach(fitCard));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => grid.querySelectorAll('.card').forEach(fitCard));
   const renderCard = (card, id, now) => {
     const m = byId[id]; if (!m) { card.innerHTML = ''; return; }
     card.innerHTML = m.html(now);
+    fitCard(card);
     card.classList.toggle('tap', true);
     card.classList.toggle('pinned', pinned.has(id));
     card.dataset.id = id;
@@ -638,6 +667,22 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
   el('speed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cfg.speed = +b.dataset.v; store('jarvisMods', cfg); setRot(); drawPicker(); });
   el('modClose').addEventListener('click', () => el('modOv').classList.remove('show'));
 
+  // ---------- Greeting: "Good morning" only just after waking ----------
+  // Woken = pressing "I'm up" on the alarm, or the first tap between 5am and noon. Lasts 90 minutes.
+  let wokeAt = load('jarvisWoke') || 0;
+  const markAwake = () => { wokeAt = Date.now(); store('jarvisWoke', wokeAt); el('hello').textContent = greeting(new Date()); el('sub').textContent = line(new Date().getHours(), new Date()); };
+  const greeting = now => {
+    const h = now.getHours();
+    if (Date.now() - wokeAt < 90 * 60000) return 'Good morning, sir';
+    if (h < 5) return 'Still up, sir?';
+    if (h < 12) return pick(['At your service, sir', 'Standing by, sir', 'Welcome back, sir'], Math.floor(Date.now() / 3600000));
+    return h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
+  };
+  document.addEventListener('click', () => {
+    const now = new Date(), h = now.getHours(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 5).getTime();
+    if (h >= 5 && h < 12 && wokeAt < today) markAwake();
+  }, true);
+
   // Clock loop
   const t0 = Date.now();
   let lastMin = -1;
@@ -650,7 +695,7 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
     if (now.getMinutes() === lastMin) return;
     lastMin = now.getMinutes();
     el('date').textContent = `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
-    el('hello').textContent = h < 5 ? 'Still up, sir?' : h < 12 ? 'Good morning, sir' : h < 18 ? 'Good afternoon, sir' : 'Good evening, sir';
+    el('hello').textContent = greeting(now);
     document.body.classList.toggle('night', h >= 23 || h < 7);
     el('sub').textContent = line(h, now);
     drawWeather();
