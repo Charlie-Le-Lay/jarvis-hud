@@ -156,6 +156,15 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
 .days3 .ico{width:1.5em;height:1.5em;display:block;margin:2px auto 0}
 .foot{flex-wrap:nowrap}
 @media (max-width:360px){#wUpd{display:none}.foot .alarmbtn{padding:0 10px;font-size:13px}}
+.mic{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--cy);background:radial-gradient(circle,rgba(79,216,255,.25),rgba(79,216,255,.04) 70%);display:grid;place-items:center;box-shadow:0 0 16px rgba(79,216,255,.35);cursor:pointer;flex:none;margin-top:-10px}
+.mic svg{width:26px;height:26px}
+.mic:active{transform:scale(.94)}
+body.listening .mic{background:var(--cy);animation:pulse .8s ease-in-out infinite}
+body.listening .mic .ico *{stroke:#04080d}
+body.listening .spin{animation-duration:4s}
+body.listening .pulse{animation-duration:.8s}
+.rings{cursor:pointer}
+.heard{color:var(--core)}
 </style>
 </head>
 <body>
@@ -179,7 +188,8 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
   <div class="grid" id="grid"></div>
   <div class="foot">
     <button class="alarmbtn" id="modBtn" type="button"><svg class="ico" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5"/><rect x="9.5" y="1.5" width="5" height="5"/><rect x="1.5" y="9.5" width="5" height="5"/><rect x="9.5" y="9.5" width="5" height="5"/></svg>Modules</button>
-    <span id="wUpd">Weather not loaded</span>
+    <button class="mic" id="micBtn" type="button" aria-label="Talk to JARVIS"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg></button>
+    <span id="wUpd" hidden></span>
     <button class="alarmbtn" id="alarmBtn" type="button">Alarm off</button>
   </div>
 </div>
@@ -703,6 +713,78 @@ body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transpare
     // reload at 04:00 to pick up new versions, but never while an alarm is armed (sound would be locked again)
     if (h === 4 && now.getMinutes() === 0 && Date.now() - t0 > 3600000 && !alarm.on) location.reload();
   };
+  // ---------- Voice commands (tap mic or the clock) ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  const say = (text, show = true) => { if (show) el('sub').textContent = text; speak(text); };
+  const parseTime = t => {
+    // "7", "7:30", "7 30", "730", "7.30", with optional am/pm, "half past 7", "quarter to 8"
+    let m = t.match(/half past (\d{1,2})/); if (m) return [ +m[1] % 24, 30, /pm|evening|tonight/.test(t) ];
+    m = t.match(/quarter past (\d{1,2})/); if (m) return [ +m[1] % 24, 15, /pm/.test(t) ];
+    m = t.match(/quarter to (\d{1,2})/); if (m) return [ (+m[1] + 23) % 24, 45, /pm/.test(t) ];
+    m = t.match(/\b(\d{3,4})\b\s*(a\.?m\.?|p\.?m\.?)?/) ; if (m) m = [m[0], String(Math.floor(+m[1] / 100)), pad(+m[1] % 100), m[2]];
+    m = m || t.match(/(\d{1,2})(?:[:. ]?(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/); if (!m) return null;
+    let h = +m[1], mi = m[2] ? +m[2] : 0;
+    const pm = m[3] && /p/.test(m[3]);
+    if (pm && h < 12) h += 12; if (m[3] && /a/.test(m[3]) && h === 12) h = 0;
+    if (h > 23 || mi > 59) return null;
+    return [h, mi, pm];
+  };
+  const MOD_WORDS = {weather: 'weather', forecast: 'days', rain: 'hours', air: 'air', moon: 'moon', countdown: 'count', christmas: 'count', week: 'week', year: 'year', alarm: 'alarm', focus: 'focus', note: 'note', motivat: 'quote', quote: 'quote', today: 'today'};
+  const showModule = id => { if (!slots.includes(id)) slots[0] = id; pinned.add(id); renderAll(); };
+  const handle = raw => {
+    const t = raw.toLowerCase().replace(/^(hey |ok |okay )?jarvis[, ]*/, '').trim();
+    el('sub').innerHTML = '<span class="heard"></span>'; el('sub').firstChild.textContent = '"' + raw + '"';
+    let m;
+    if (/(cancel|turn off|stop|delete|disable) (the |my )?alarm|no alarm/.test(t)) { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); return say('Alarm cancelled, sir. A lie-in it is.'); }
+    if (/alarm|wake me/.test(t)) {
+      const tm = parseTime(t); if (!tm) return say('For what time, sir? Try "set an alarm for 7:30".');
+      alarm.time = pad(tm[0]) + ':' + pad(tm[1]); alarm.on = true; alarm.snooze = null; alarm.armedNeedsTap = false; store('jarvisAlarm', alarm); drawAlarm();
+      say(`Alarm set for ${spokenTime(new Date(2000, 0, 1, tm[0], tm[1]))}, sir. I shall be suitably insistent.`, false);
+      el('sub').textContent = `Alarm set for ${alarm.time}, sir. I shall be suitably insistent.`; return;
+    }
+    if ((m = t.match(/(\d+)\s*(minute|min)/)) && /timer|focus|countdown|remind/.test(t)) { focus.mins = Math.min(180, +m[1]); focus.end = Date.now() + focus.mins * 60000; showModule('focus'); return say(`${focus.mins} minute timer started, sir.`); }
+    if (/(stop|cancel|end) (the )?(focus|timer)/.test(t)) { focus.end = 0; renderAll(); return say('Timer stopped, sir.'); }
+    if (/focus|study|work mode/.test(t)) { focus.mins = 25; focus.end = Date.now() + 25 * 60000; showModule('focus'); return say('Focus mode engaged, sir. Twenty five minutes. I shall hold your calls.'); }
+    if ((m = raw.match(/(?:note|remember|write down|remind me to)\s+(?:that\s+)?(.+)/i))) { note = m[1].trim(); store('jarvisNote', note); showModule('note'); return say('Noted, sir. It\'s on the screen.'); }
+    if (/briefing|what'?s (on )?today|my day/.test(t)) { return say(briefing().replace(/^[^.]*\.\s*/, ''), false); }
+    if (/weather|temperature|cold|warm|rain|umbrella|coat/.test(t)) {
+      showModule(/rain|umbrella/.test(t) ? 'hours' : 'weather');
+      if (!wx) return say('The weather service is not answering, sir. Try again shortly.');
+      const c = wx.current, d = wx.daily;
+      return say(`It is ${Math.round(c.temperature_2m)} degrees and ${(WMO[c.weather_code] || 'unclear').toLowerCase()}, with a high of ${Math.round(d.temperature_2m_max[0])}. ` + (wx.rainAt ? `Rain from ${(wx.rainAt.getHours() + 11) % 12 + 1}. Take an umbrella, sir.` : 'No rain expected.'), false);
+    }
+    if (/what time|the time/.test(t)) return say(`It is ${spokenTime(new Date())}, sir.`, false);
+    if (/what day|date/.test(t)) { const n = new Date(); return say(`It is ${DAYS[n.getDay()]} the ${ordinal(n.getDate())} of ${MONTHS[n.getMonth()]}, sir.`, false); }
+    if ((m = t.match(/show (?:me )?(?:the )?(\w+)/))) { const k = Object.keys(MOD_WORDS).find(w => m[1].startsWith(w)); if (k) { showModule(MOD_WORDS[k]); return say('On screen, sir.'); } }
+    if (/good ?night|going to (bed|sleep)/.test(t)) return say(alarm.on ? `Goodnight, sir. Your alarm is set for ${spokenTime(new Date(2000, 0, 1, ...alarm.time.split(':').map(Number)))}.` : 'Goodnight, sir. You have no alarm set, which is either brave or a weekend.');
+    if (/good morning/.test(t)) { markAwake(); return say('Good morning, sir. ' + briefing().replace(/^[^.]*\.\s*/, ''), false); }
+    if (/thank/.test(t)) return say(pick(['Always a pleasure, sir.', 'Don\'t mention it. Really, sir, I insist.', 'At your service, as ever.'], Date.now() / 1000 | 0));
+    if (/how are you/.test(t)) return say('Fully operational, sir. Thank you for asking. Most people don\'t.');
+    if (/who are you|your name/.test(t)) return say('Just A Rather Very Intelligent System, sir. At your service.');
+    if (/^(hello|hi|hey|yo)\b|^$/.test(t)) return say(pick(['At your service, sir.', 'Yes, sir?', 'Sir.'], Date.now() / 1000 | 0));
+    return say('I\'m afraid that is beyond me until my brain is installed, sir. Try alarms, timers, weather, notes or "show the moon".');
+  };
+  const listen = () => {
+    unlock();
+    if (!SR) return say('Voice input isn\'t available in this view, sir. Try opening me in Safari.');
+    if (rec) { try { rec.stop(); } catch (e) {} return; }
+    speechSynthesis && speechSynthesis.cancel();
+    rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    let finalText = '', gotFinal = false;
+    document.body.classList.add('listening'); el('sub').textContent = 'Listening, sir…';
+    rec.onresult = e => {
+      let txt = ''; for (let i = 0; i < e.results.length; i++) { txt += e.results[i][0].transcript; if (e.results[i].isFinal) gotFinal = true; }
+      finalText = txt; el('sub').textContent = txt + '…';
+      if (gotFinal) { try { rec.stop(); } catch (er) {} }
+    };
+    rec.onerror = e => { document.body.classList.remove('listening'); rec = null; say(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'I need microphone access, sir. Settings > Safari > Microphone, or turn on Siri and Dictation.' : e.error === 'no-speech' ? 'I didn\'t catch that, sir.' : 'My hearing failed, sir (' + e.error + ').'); };
+    rec.onend = () => { document.body.classList.remove('listening'); const t = finalText.trim(); rec = null; if (t) handle(t); };
+    try { rec.start(); } catch (e) { document.body.classList.remove('listening'); rec = null; say('I couldn\'t start listening, sir.'); }
+  };
+  el('micBtn').addEventListener('click', listen);
+  document.querySelector('.rings').addEventListener('click', listen);
+
   fill();
   setRot();
   tick();
