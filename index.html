@@ -98,6 +98,8 @@ body.night .grid,body.night .sub{opacity:.6}
 .speed button{flex:1;min-height:40px;border-radius:20px;border:1px solid var(--line);background:transparent;color:var(--dim);font:600 15px Rajdhani,system-ui,sans-serif}
 .speed button.sel{border-color:var(--cy);color:var(--cy)}
 @media (orientation:landscape) and (max-height:520px){.grid{grid-auto-rows:minmax(0,1fr);align-self:stretch}.card{padding:6px 10px}.card .big{font-size:26px}}
+.vlab{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--dim);font-size:15px}
+.vlab select{flex:1;font:600 16px Rajdhani,system-ui,sans-serif;color:var(--core);background:#0b1b26;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 6px;color-scheme:dark}
 </style>
 </head>
 <body>
@@ -135,6 +137,7 @@ body.night .grid,body.night .sub{opacity:.6}
   <div class="panel">
     <h2>Alarm</h2>
     <input type="time" id="alarmTime" value="07:30">
+    <label class="vlab">Voice <select id="voiceSel"></select></label>
     <p id="alarmNote">Keep this screen open overnight. The alarm only works while the JARVIS screen is showing.</p>
     <div class="row">
       <button class="main" id="alarmOn" type="button">Set alarm</button>
@@ -320,8 +323,12 @@ body.night .grid,body.night .sub{opacity:.6}
     return s;
   };
   // Best British male voice on the phone. Download "Arthur" (Enhanced) in Settings > Accessibility > Spoken Content > Voices > English for the best one.
+  let voicePref = load('jarvisVoice') || 'auto';
   const pickVoice = () => {
-    const vs = speechSynthesis.getVoices().filter(v => /en[-_]GB/i.test(v.lang));
+    const all = speechSynthesis.getVoices();
+    if (voicePref === 'default') return null;
+    if (voicePref !== 'auto') { const m = all.find(v => v.name === voicePref); if (m) return m; }
+    const vs = all.filter(v => /en[-_]GB/i.test(v.lang));
     return vs.find(v => /Jamie/i.test(v.name) && /Premium/i.test(v.name)) || vs.find(v => /Jamie/i.test(v.name)) ||
            vs.find(v => /Arthur/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Arthur/i.test(v.name)) ||
            vs.find(v => /Daniel/i.test(v.name) && /(Premium|Enhanced)/i.test(v.name)) || vs.find(v => /Daniel/i.test(v.name)) ||
@@ -376,11 +383,23 @@ body.night .grid,body.night .sub{opacity:.6}
   el('alarmBtn').addEventListener('click', () => { if (alarm.on && alarm.armedNeedsTap) { unlock(); return; } el('setOv').classList.add('show'); });
   el('alarmOn').addEventListener('click', () => { alarm.time = el('alarmTime').value || '07:30'; unlock(); alarm.on = true; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); chime(0.3); });
   el('alarmOff').addEventListener('click', () => { alarm.on = false; alarm.snooze = null; store('jarvisAlarm', alarm); drawAlarm(); el('setOv').classList.remove('show'); });
-  el('alarmTest').addEventListener('click', () => { unlock(); const v = pickVoice(); el('alarmNote').textContent = 'Voice: ' + (v ? v.name : 'iPhone default') + '. Keep this screen open overnight.'; chime(0.6); setTimeout(() => speak(briefing()), 1000); });
+  el('alarmTest').addEventListener('click', () => { unlock(); fillVoices(); const v = pickVoice(); el('alarmNote').textContent = 'Voice: ' + (v ? v.name : 'iPhone default (Spoken Content setting)') + '. Keep this screen open overnight.'; chime(0.6); setTimeout(() => speak(briefing()), 1000); });
   el('alarmClose').addEventListener('click', () => el('setOv').classList.remove('show'));
   el('ringStop').addEventListener('click', () => { stopRing(); speak(pick(['Splendid, sir. I shall alert the media.', 'Excellent. Vertical at last.', 'Very good, sir. Go and be brilliant.'], Date.now() / 1000 | 0)); snoozes = 0; });
   el('ringSnooze').addEventListener('click', () => { snoozes++; const t = new Date(Date.now() + 9 * 60000); setTimeout(() => speak(snoozes === 1 ? 'Nine more minutes, sir. I shall be counting.' : snoozes === 2 ? 'Again, sir? Bold strategy.' : 'As you wish, sir. I shall note this in your file.'), 300); alarm.snooze = hm(t); store('jarvisAlarm', alarm); stopRing(); drawAlarm(); });
-  if ('speechSynthesis' in window) speechSynthesis.getVoices();
+  const fillVoices = () => {
+    if (!('speechSynthesis' in window)) return;
+    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => (/GB/i.test(b.lang) - /GB/i.test(a.lang)) || a.name.localeCompare(b.name));
+    const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+    const sel = el('voiceSel'); sel.innerHTML = '';
+    sel.append(opt('auto', 'Auto (best British)'), opt('default', 'iPhone default'));
+    vs.forEach(v => sel.append(opt(v.name, `${v.name} (${v.lang.replace('_', '-')})`)));
+    sel.value = [...sel.options].some(o => o.value === voicePref) ? voicePref : 'auto';
+  };
+  el('voiceSel').addEventListener('change', e => { voicePref = e.target.value; store('jarvisVoice', voicePref); speak('Voice updated, sir. Do I sound more distinguished?'); const v = pickVoice(); el('alarmNote').textContent = 'Voice: ' + (v ? v.name : 'iPhone default (Spoken Content setting)'); });
+  if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', fillVoices); }
+  fillVoices();
+  el('alarmBtn').addEventListener('click', fillVoices);
   drawAlarm();
 
   // ---------- Air quality (Open-Meteo, free) ----------
