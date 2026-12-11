@@ -100,13 +100,56 @@ body.night .grid,body.night .sub{opacity:.6}
 @media (orientation:landscape) and (max-height:520px){.grid{grid-auto-rows:minmax(0,1fr);align-self:stretch}.card{padding:6px 10px}.card .big{font-size:26px}}
 .vlab{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--dim);font-size:15px}
 .vlab select{flex:1;font:600 16px Rajdhani,system-ui,sans-serif;color:var(--core);background:#0b1b26;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 6px;color-scheme:dark}
+
+/* ---- v3 HUD look: corner brackets, label rules, chips ---- */
+body{background:radial-gradient(90% 60% at 50% 38%,#0c2231 0%,#06101a 45%,var(--bg) 75%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(79,216,255,.035) 0 1px,transparent 1px 3px);z-index:0}
+body.night::before{display:none}
+.wrap{position:relative;z-index:1;gap:12px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;text-align:left}
+.hello{font-size:clamp(22px,6.2vw,30px);line-height:1.05;letter-spacing:-.01em}
+.sub{font-size:15px;line-height:1.25;margin-top:4px;max-width:34ch}
+.chip{flex:none;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border:1px solid var(--line);border-radius:20px;color:var(--core);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.chip svg{width:26px;height:26px}
+.ico *{stroke:var(--cy);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico .f{fill:var(--cy);stroke:none}
+.ico .sun{stroke:var(--warn)}
+body.night .ico .sun{stroke:var(--cy)}
+.card{border:0;border-radius:0;padding:10px 11px;--b:color-mix(in srgb,var(--cy) 85%,transparent);
+  background:
+  linear-gradient(var(--b),var(--b)) 0 0/12px 2px no-repeat,linear-gradient(var(--b),var(--b)) 0 0/2px 12px no-repeat,
+  linear-gradient(var(--b),var(--b)) 100% 0/12px 2px no-repeat,linear-gradient(var(--b),var(--b)) 100% 0/2px 12px no-repeat,
+  linear-gradient(var(--b),var(--b)) 0 100%/12px 2px no-repeat,linear-gradient(var(--b),var(--b)) 0 100%/2px 12px no-repeat,
+  linear-gradient(var(--b),var(--b)) 100% 100%/12px 2px no-repeat,linear-gradient(var(--b),var(--b)) 100% 100%/2px 12px no-repeat,
+  linear-gradient(180deg,rgba(79,216,255,.09),rgba(79,216,255,.02))}
+body.night .card{background:linear-gradient(180deg,rgba(176,80,63,.08),transparent)}
+.card::after{content:"";position:absolute;inset:0;border:1px solid var(--line);pointer-events:none}
+.card.pinned{--b:var(--warn)}
+.card h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cy)}
+.card h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.card .big{font-size:clamp(28px,8.4vw,38px)}
+.card .wi{position:absolute;top:26px;right:8px;width:34px;height:34px}
+.foot{align-items:center;border-top:0;padding-top:0;font-size:13px}
+.foot .alarmbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;color:var(--ink);font-size:14px}
+.foot .alarmbtn svg{width:16px;height:16px}
+.foot .alarmbtn.on{border-color:var(--cy);color:var(--core)}
+#wUpd{opacity:.8}
+.panel{border:0;border-radius:0;position:relative;background:linear-gradient(180deg,#0b1d29,#050d14);box-shadow:0 0 0 1px var(--line),0 0 40px rgba(79,216,255,.12)}
+.panel h2{letter-spacing:.06em;text-transform:uppercase;font-size:22px;color:var(--cy)}
+.ring .panel h2{text-transform:none;letter-spacing:-.01em;color:var(--core);font-size:clamp(32px,9vw,46px)}
+.secarc{transition:stroke-dashoffset .3s linear}
+@media (orientation:landscape) and (max-height:520px){.top{display:block}.chip{display:none}.ring .panel h2{font-size:30px}.ring .row button{min-height:52px}#ringBrief{display:none}}
+.ov .panel{max-height:100%;overflow-y:auto}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="hello" id="hello">Good day, sir</div>
-    <div class="sub" id="sub">Systems online.</div>
+    <div>
+      <div class="hello" id="hello">Good day, sir</div>
+      <div class="sub" id="sub">Systems online.</div>
+    </div>
+    <div class="chip" id="chip"><svg class="ico" viewBox="0 0 32 32"></svg><span>--°</span></div>
   </div>
   <div class="stage">
     <div class="rings">
@@ -119,7 +162,7 @@ body.night .grid,body.night .sub{opacity:.6}
   </div>
   <div class="grid" id="grid"></div>
   <div class="foot">
-    <button class="alarmbtn" id="modBtn" type="button"><span class="dot"></span>Modules</button>
+    <button class="alarmbtn" id="modBtn" type="button"><svg class="ico" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5"/><rect x="9.5" y="1.5" width="5" height="5"/><rect x="1.5" y="9.5" width="5" height="5"/><rect x="9.5" y="9.5" width="5" height="5"/></svg>Modules</button>
     <span id="wUpd">Weather not loaded</span>
     <button class="alarmbtn" id="alarmBtn" type="button">Alarm off</button>
   </div>
@@ -184,7 +227,10 @@ body.night .grid,body.night .sub{opacity:.6}
     <g class="spin">${arc(90, -80, 40, 1.6, .9)}${arc(90, 60, 150, 1.6, .55)}${arc(90, 170, 250, 1.6, .9)}</g>
     <g class="spin r2">${arc(82, 0, 300, .6, .5)}${ticks(82, 60, 2.5, .5, .6)}</g>
     <circle cx="100" cy="100" r="70" fill="none" stroke-width=".5" opacity=".5"/>
-    <circle cx="100" cy="100" r="68" fill="none" stroke-width="1.2" opacity=".8" class="pulse"/>`;
+    <circle cx="100" cy="100" r="68" fill="none" stroke-width="1.2" opacity=".8" class="pulse"/>
+    <circle cx="100" cy="100" r="74" fill="none" stroke-width=".6" opacity=".25"/>
+    <circle id="secArc" class="secarc" cx="100" cy="100" r="74" fill="none" stroke-width="2.2" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="464.96" stroke-dashoffset="464.96"/>
+    <circle id="secDot" cx="100" cy="26" r="2.4" style="fill:var(--core);stroke:none"/>`;
 
   // Countdowns (edit this list to add your own)
   const EVENTS = [
@@ -216,7 +262,7 @@ body.night .grid,body.night .sub{opacity:.6}
       wx = await r.json();
       drawWeather();
       getAir();
-      el('wUpd').textContent = 'Updated ' + hm(new Date());
+      el('wUpd').textContent = '↻ ' + hm(new Date());
     } catch (e) {
       el('wUpd').textContent = 'Weather offline, retrying';
     }
@@ -232,6 +278,7 @@ body.night .grid,body.night .sub{opacity:.6}
       if (t >= new Date(now.getTime() - 3600000) && t - now < 12 * 3600000 && h.precipitation_probability[i] >= 50) { rainAt = t; break; }
     }
     wx.rainAt = rainAt;
+    el('chip').innerHTML = icon(c.weather_code).replace('class="ico"', 'class="ico"') + `<span>${Math.round(c.temperature_2m)}°</span>`;
     el('sub').textContent = line(now.getHours(), now);
     renderAll();
   };
@@ -375,7 +422,8 @@ body.night .grid,body.night .sub{opacity:.6}
   const drawAlarm = () => {
     const b = el('alarmBtn');
     b.classList.toggle('on', alarm.on);
-    b.innerHTML = !alarm.on ? 'Alarm off' : alarm.armedNeedsTap ? '<span class="warn">Tap to arm alarm</span>' : `Alarm ${alarm.snooze ? alarm.snooze + ' (snooze)' : alarm.time}`;
+    const bell = '<svg class="ico" viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/></svg>';
+    b.innerHTML = bell + (!alarm.on ? 'Alarm off' : alarm.armedNeedsTap ? '<span class="warn">Tap to arm alarm</span>' : `Alarm ${alarm.snooze ? alarm.snooze + ' (snooze)' : alarm.time}`);
     el('alarmTime').value = alarm.time;
     onAlarmChange();
   };
@@ -438,22 +486,39 @@ body.night .grid,body.night .sub{opacity:.6}
   const DAY3 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const R0 = x => Math.round(x);
 
+  // ---------- Weather icons (drawn, no images) ----------
+  const icon = (code, size) => {
+    const cloud = '<path d="M9 23h14a5 5 0 0 0 0-10 7 7 0 0 0-13.4 2A4 4 0 0 0 9 23z"/>';
+    const sun = '<g class="sun"><circle cx="16" cy="16" r="5"/>' + [0,45,90,135,180,225,270,315].map(a => { const r = a * Math.PI / 180; return `<line x1="${(16 + 8 * Math.cos(r)).toFixed(1)}" y1="${(16 + 8 * Math.sin(r)).toFixed(1)}" x2="${(16 + 11 * Math.cos(r)).toFixed(1)}" y2="${(16 + 11 * Math.sin(r)).toFixed(1)}"/>`; }).join('') + '</g>';
+    const smallSun = '<g class="sun"><circle cx="11" cy="11" r="4"/><line x1="11" y1="3" x2="11" y2="4.5"/><line x1="3" y1="11" x2="4.5" y2="11"/><line x1="5.3" y1="5.3" x2="6.4" y2="6.4"/><line x1="16.7" y1="5.3" x2="15.6" y2="6.4"/></g>';
+    const drops = '<line x1="12" y1="26" x2="11" y2="29"/><line x1="17" y1="26" x2="16" y2="29"/><line x1="22" y1="26" x2="21" y2="29"/>';
+    let g;
+    if (code === 0) g = sun;
+    else if (code <= 2) g = smallSun + cloud;
+    else if (code === 3) g = cloud;
+    else if (code <= 48) g = '<line x1="6" y1="13" x2="26" y2="13"/><line x1="4" y1="18" x2="24" y2="18"/><line x1="8" y1="23" x2="28" y2="23"/>';
+    else if (code >= 71 && code <= 77 || code === 85 || code === 86) g = cloud + '<circle class="f" cx="12" cy="27.5" r="1.3"/><circle class="f" cx="17" cy="28.5" r="1.3"/><circle class="f" cx="22" cy="27.5" r="1.3"/>';
+    else if (code >= 95) g = cloud + '<path d="M17 24l-3 4h4l-2 3"/>';
+    else g = cloud + drops;
+    return `<svg class="ico${size ? ' wi' : ''}" viewBox="0 0 32 32">${g}</svg>`;
+  };
+
   // ---------- Module catalogue ----------
   // Each: id, name, about, html(now) -> inner HTML. Optional tap(), live (re-render every second), pin() (keep on screen).
   const MODULES = [
     {id: 'weather', name: 'Weather now', about: 'Temp, conditions, wind', html: () => !wx ? '<h3>Weather</h3><div class="small">Checking the skies…</div>' :
-      `<h3>${place.name}</h3><div class="big">${R0(wx.current.temperature_2m)}°</div><div class="small">${WMO[wx.current.weather_code] || ''}<br>Feels ${R0(wx.current.apparent_temperature)}°, ${R0(wx.current.wind_speed_10m)} mph</div>`},
+      `<h3>${place.name}</h3>${icon(wx.current.weather_code, true)}<div class="big">${R0(wx.current.temperature_2m)}°</div><div class="small">${WMO[wx.current.weather_code] || ''}<br>Feels ${R0(wx.current.apparent_temperature)}°, ${R0(wx.current.wind_speed_10m)} mph</div>`},
     {id: 'today', name: 'Today', about: 'High, low, rain, sun', html: now => {
       if (!wx) return '<h3>Today</h3><div class="small">Loading…</div>';
       const d = wx.daily, sr = new Date(d.sunrise[0]), ss = new Date(d.sunset[0]);
       const rain = wx.rainAt ? `<span class="warn">Rain ${wx.rainAt - now < 3600000 ? 'now' : 'from ' + pad(wx.rainAt.getHours()) + ':00'}</span>` : `Rain chance ${d.precipitation_probability_max[0]}%`;
-      return `<h3>Today</h3><div class="small">High <b>${R0(d.temperature_2m_max[0])}°</b>&nbsp; Low <b>${R0(d.temperature_2m_min[0])}°</b><br>${rain}<br>${now < ss ? `Sun ${hm(sr)}–${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`}</div>`;
+      return `<h3>Today</h3><div class="big" style="white-space:nowrap;font-size:30px">${R0(d.temperature_2m_max[0])}°<span style="font-size:.6em;color:var(--dim)"> / ${R0(d.temperature_2m_min[0])}°</span></div><div class="small">${rain}<br>${now < ss ? `Sunset ${hm(ss)}` : `Sunrise ${hm(new Date(d.sunrise[1]))}`}</div>`;
     }},
     {id: 'hours', name: 'Next hours', about: 'Rain chance, next 8 hours', html: now => {
       if (!wx) return '<h3>Next hours</h3><div class="small">Loading…</div>';
       const h = wx.hourly; let i = h.time.findIndex(t => new Date(t) > new Date(now.getTime() - 3600000)); if (i < 0) i = 0;
       const sl = h.time.slice(i, i + 8).map((t, k) => ({hr: new Date(t).getHours(), p: h.precipitation_probability[i + k], t: h.temperature_2m[i + k]}));
-      return `<h3>Rain · next 8h</h3><div class="bars">${sl.map(x => `<i style="height:${Math.max(4, x.p)}%" title="${x.p}%"></i>`).join('')}</div><div class="hrs"><span>${pad(sl[0].hr)}</span><span>${pad(sl[sl.length - 1].hr)}</span></div>`;
+      return `<h3>Rain 8h</h3><div class="bars">${sl.map(x => `<i style="height:${Math.max(4, x.p)}%" title="${x.p}%"></i>`).join('')}</div><div class="hrs"><span>${pad(sl[0].hr)}</span><span>${pad(sl[sl.length - 1].hr)}</span></div>`;
     }},
     {id: 'days', name: '3-day forecast', about: 'Next three days', html: () => {
       if (!wx) return '<h3>Forecast</h3><div class="small">Loading…</div>';
@@ -579,6 +644,7 @@ body.night .grid,body.night .sub{opacity:.6}
   const tick = () => {
     const now = new Date(), h = now.getHours();
     el('time').innerHTML = `${pad(h)}:${pad(now.getMinutes())}<span class="sec">${pad(now.getSeconds())}</span>`;
+    { const f = (now.getSeconds() + now.getMilliseconds() / 1000) / 60, a = f * 2 * Math.PI - Math.PI / 2; el('secArc').setAttribute('stroke-dashoffset', (464.96 * (1 - f)).toFixed(2)); el('secDot').setAttribute('cx', (100 + 74 * Math.cos(a)).toFixed(2)); el('secDot').setAttribute('cy', (100 + 74 * Math.sin(a)).toFixed(2)); }
     checkAlarm(now);
     renderLive();
     if (now.getMinutes() === lastMin) return;
